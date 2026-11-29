@@ -20,5 +20,35 @@ services:
       retries: 10
       start_period: 5s
 
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_OWNER_URL: postgresql://envel_owner:${POSTGRES_PASSWORD:-envel_owner_dev_password}@postgres:5432/envel
+    command: ["pnpm", "db:migrate"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://envel_app:${POSTGRES_APP_PASSWORD:-envel_app_dev_password}@postgres:5432/envel
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-change-me-at-least-32-characters-long}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      API_PORT: 3000
+    ports:
+      - "${API_PORT:-3000}:3000"
+    restart: unless-stopped
+
 volumes:
   envel_pg_data:
