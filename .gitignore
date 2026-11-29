@@ -3,5 +3,6 @@ dist/
 .env
 .env.local
 .serena/
+HANDOFF.md
 *.log
 .turbo/
