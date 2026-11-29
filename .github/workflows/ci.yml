@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: envel_owner
+          POSTGRES_PASSWORD: envel_owner_dev_password
+          POSTGRES_DB: envel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U envel_owner -d envel"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test:unit
+
+      - name: Integration & contract tests
+        env:
+          DATABASE_OWNER_URL: postgresql://envel_owner:envel_owner_dev_password@localhost:5432/envel
+          POSTGRES_APP_PASSWORD: envel_app_dev_password
+          TEST_DATABASE_URL: postgresql://envel_app:envel_app_dev_password@localhost:5432/envel_test
+          BETTER_AUTH_SECRET: ci-test-secret-must-be-at-least-32-chars
+          BETTER_AUTH_URL: http://localhost:3000
+        run: pnpm test:integration

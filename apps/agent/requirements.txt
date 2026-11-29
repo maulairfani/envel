@@ -1,6 +1,0 @@
-deepagents
-langchain[openai]
-langchain-mcp-adapters
-langgraph-sdk
-pyjwt
-httpx

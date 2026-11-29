@@ -1,35 +1,8 @@
-# Database
-*.db
-*.db-shm
-*.db-wal
-*.db.bak
-users/
-
-# Environment
-.env
-
-# Credentials
-users.json
-
-# Python
-__pycache__/
-*.pyc
-*.egg-info/
-.venv/
+node_modules/
 dist/
-build/
-apps/*/.venv/
-apps/*/dist/
-apps/*/*.egg-info/
-
-PLAN.md
-DEPLOY.md
-
-# Claude Code — track shared config (settings.json) & skills (.agents/),
-# but ignore the personal/scratch/non-portable bits:
-.claude/settings.local.json
-.claude/worktrees/
-.claude/skills/
-.agents/state/
-/.playwright-mcp
-/miss
+.env
+.env.local
+.serena/
+HANDOFF.md
+*.log
+.turbo/

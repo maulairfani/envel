@@ -1,14 +1,54 @@
-name: envel
+services:
+  postgres:
+    image: postgres:19-alpine
+    container_name: envel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: envel_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-envel_owner_dev_password}
+      POSTGRES_DB: envel
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-envel_app_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - envel_pg_data:/var/lib/postgresql
+      - ./packages/db/docker/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U envel_owner -d envel"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
-# Each app is self-contained: its own .env is the interpolation source for its
-# compose file (so POSTGRES_* etc. live in that app's .env, not a root .env).
-include:
-  - path: ./apps/auth-server/docker-compose.yml
-    env_file: ./apps/auth-server/.env
-  - path: ./apps/mcp-server/docker-compose.yml
-    env_file: ./apps/mcp-server/.env
-  - path: ./apps/agent/docker-compose.yml
-    env_file: ./apps/agent/.env
-  # web needs no per-app .env: its config is fixed internal service URLs set
-  # inline in `environment:`, and ENVEL_TAG comes from the deploy shell.
-  - path: ./apps/web/docker-compose.yml
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_OWNER_URL: postgresql://envel_owner:${POSTGRES_PASSWORD:-envel_owner_dev_password}@postgres:5432/envel
+    command: ["pnpm", "db:migrate"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://envel_app:${POSTGRES_APP_PASSWORD:-envel_app_dev_password}@postgres:5432/envel
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-change-me-at-least-32-characters-long}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      API_PORT: 3000
+    ports:
+      - "${API_PORT:-3000}:3000"
+    restart: unless-stopped
+
+volumes:
+  envel_pg_data:
