@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import type { Db } from "@envel/db";
 import type { Auth } from "./auth.js";
 import type { Env } from "./env.js";
@@ -9,8 +10,21 @@ import { createV1Router } from "./routes/v1/index.js";
 
 export function createApp(db: Db, auth: Auth, env: Env) {
   const app = new Hono<AppEnv>();
+  const allowedOrigins = env.WEB_ORIGIN.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
   app.onError(errorHandler);
+
+  app.use(
+    "/api/*",
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowHeaders: ["Content-Type", "Authorization"],
+    }),
+  );
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 

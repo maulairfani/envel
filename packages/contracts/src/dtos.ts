@@ -1,0 +1,132 @@
+import type { AccountType, CategoryKind, TargetType, TransactionType } from "./schemas.js";
+
+export interface ApiDataResponse<T> {
+  data: T;
+}
+
+export interface ApiErrorPayload {
+  error: {
+    code: string;
+    message: string;
+    details?: Record<string, unknown>;
+  };
+}
+
+export interface AccountDto {
+  id: string;
+  userId: string;
+  name: string;
+  type: AccountType;
+  isArchived: boolean;
+  createdAt: Date | string;
+}
+
+export interface AccountBalanceDto {
+  id: string;
+  name: string;
+  type: AccountType;
+  isArchived: boolean;
+  balance: number;
+}
+
+export interface CategoryDto {
+  id: string;
+  userId: string;
+  name: string;
+  kind: CategoryKind;
+  parentId: string | null;
+  icon: string | null;
+  color: string | null;
+  sortOrder: number;
+  isArchived: boolean;
+  createdAt: Date | string;
+}
+
+export interface EnvelopeGroupDto {
+  id: string;
+  userId: string;
+  name: string;
+  sortOrder: number;
+  isArchived: boolean;
+  createdAt: Date | string;
+}
+
+export interface EnvelopeDto {
+  id: string;
+  userId: string;
+  groupId: string | null;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  targetType: TargetType | null;
+  targetAmount: number | null;
+  targetDate: string | null;
+  sortOrder: number;
+  isArchived: boolean;
+  createdAt: Date | string;
+}
+
+export interface MonthlyEnvelopeSummaryDto {
+  id: string;
+  groupId: string | null;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  targetType: string | null;
+  targetAmount: number | null;
+  targetDate: string | null;
+  isArchived: boolean;
+  rollover: number;
+  assigned: number;
+  spent: number;
+  available: number;
+}
+
+export interface ZbbInvariantAuditDto {
+  totalCash: number;
+  totalRta: number;
+  totalEnvelopes: number;
+  discrepancy: number;
+  isBalanced: boolean;
+}
+
+export interface WorkspaceSnapshotDto {
+  period: string;
+  readyToAssign: number;
+  accounts: AccountBalanceDto[];
+  envelopeGroups: EnvelopeGroupDto[];
+  envelopes: MonthlyEnvelopeSummaryDto[];
+  invariant: ZbbInvariantAuditDto;
+}
+
+export interface TransactionDto {
+  id: string;
+  userId: string;
+  accountId: string;
+  transferAccountId: string | null;
+  categoryId: string | null;
+  envelopeId: string | null;
+  type: TransactionType;
+  amount: number;
+  occurredDate: string;
+  payee: string | null;
+  memo: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface TransactionListDto {
+  items: TransactionDto[];
+  total: number;
+}
+
+export interface AllocationDto {
+  id: string;
+  userId: string;
+  period: string;
+  fromEnvelopeId: string | null;
+  toEnvelopeId: string | null;
+  amount: number;
+  memo: string | null;
+  createdAt: Date | string;
+}

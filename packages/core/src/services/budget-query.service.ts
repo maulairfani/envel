@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { DbTx } from "@envel/db";
+import type { WorkspaceSnapshotDto } from "@envel/contracts";
 import { normalizePeriod } from "../schemas.js";
 import { listEnvelopeGroups } from "./envelope.service.js";
 
@@ -273,7 +274,10 @@ export async function getZbbInvariantAudit(
   };
 }
 
-export async function getWorkspace(tx: DbTx, periodInput: string) {
+export async function getWorkspace(
+  tx: DbTx,
+  periodInput: string,
+): Promise<WorkspaceSnapshotDto> {
   const period = normalizePeriod(periodInput);
 
   const [readyToAssign, accounts, envelopeGroups, envelopes, invariant] =

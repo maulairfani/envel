@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@envel/contracts": "workspace:*",
     "@envel/core": "workspace:*",
     "@envel/db": "workspace:*",
     "@hono/node-server": "^1.13.7",
