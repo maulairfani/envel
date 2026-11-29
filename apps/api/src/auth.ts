@@ -14,7 +14,12 @@ import {
 import type { Env } from "./env.js";
 
 export function createAuth(db: Db, env: Env) {
+  const trustedOrigins = env.WEB_ORIGIN.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   return betterAuth({
+    trustedOrigins,
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
