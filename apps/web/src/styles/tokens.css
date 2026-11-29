@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-well: var(--bg-well);
+  --color-hover: var(--bg-hover);
+  --color-active: var(--bg-active);
+
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-hover: var(--accent-hover);
+
+  --color-positive: var(--positive);
+  --color-positive-bg: var(--positive-bg);
+  --color-positive-border: var(--positive-border);
+
+  --color-negative: var(--negative);
+  --color-negative-bg: var(--negative-bg);
+  --color-negative-border: var(--negative-border);
+
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-border: var(--warning-border);
+
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-info-border: var(--info-border);
+}
+
+:root {
+  --bg-canvas: #fafaf9;
+  --bg-surface: #ffffff;
+  --bg-well: #f4f4f1;
+  --bg-hover: #f5f5f2;
+  --bg-active: #ecece8;
+
+  --border: #e7e7e3;
+  --border-subtle: #f0f0ec;
+  --border-strong: #d4d4ce;
+  --ring: rgba(24, 24, 27, 0.08);
+
+  --text-primary: #141416;
+  --text-secondary: #52525b;
+  --text-muted: #8a8a93;
+
+  --accent: #141416;
+  --accent-fg: #ffffff;
+  --accent-hover: #27272a;
+
+  --positive: #0d7a5f;
+  --positive-bg: #eefbf6;
+  --positive-border: #c5eedc;
+
+  --negative: #c81e42;
+  --negative-bg: #fef2f4;
+  --negative-border: #fbd0d9;
+
+  --warning: #a85d0a;
+  --warning-bg: #fef9ec;
+  --warning-border: #fae3b0;
+
+  --info: #1d4ed8;
+  --info-bg: #eff6ff;
+  --info-border: #dbeafe;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-modal: 0 20px 50px -12px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--border);
+
+  --r-xs: 5px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --h-ctrl: 34px;
+  --h-ctrl-sm: 28px;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0c0d0f;
+  --bg-surface: #131518;
+  --bg-well: #1a1d22;
+  --bg-hover: #1f2228;
+  --bg-active: #272b33;
+
+  --border: #23262e;
+  --border-subtle: #1c1f26;
+  --border-strong: #353945;
+  --ring: rgba(244, 244, 245, 0.12);
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --accent: #f3f4f6;
+  --accent-fg: #0c0d0f;
+  --accent-hover: #e4e4e7;
+
+  --positive: #34d399;
+  --positive-bg: rgba(16, 185, 129, 0.11);
+  --positive-border: rgba(16, 185, 129, 0.24);
+
+  --negative: #fb7185;
+  --negative-bg: rgba(244, 63, 94, 0.11);
+  --negative-border: rgba(244, 63, 94, 0.24);
+
+  --warning: #fbbf24;
+  --warning-bg: rgba(245, 158, 11, 0.11);
+  --warning-border: rgba(245, 158, 11, 0.24);
+
+  --info: #60a5fa;
+  --info-bg: rgba(59, 130, 246, 0.11);
+  --info-border: rgba(59, 130, 246, 0.24);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-strong);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.mono {
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  transition: filter 0.18s ease;
+}
+
+[data-privacy="true"] .amount {
+  filter: blur(6px);
+  user-select: none;
+}
+
+.kbd {
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-well);
+  color: var(--text-muted);
+  line-height: 1.4;
+}

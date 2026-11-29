@@ -47,6 +47,7 @@ export interface EnvelopeGroupDto {
   userId: string;
   name: string;
   sortOrder: number;
+  isArchived: boolean;
   createdAt: Date | string;
 }
 
@@ -109,15 +110,14 @@ export interface TransactionDto {
   amount: number;
   occurredDate: string;
   payee: string | null;
-  note: string | null;
+  memo: string | null;
   createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 export interface TransactionListDto {
   items: TransactionDto[];
   total: number;
-  limit: number;
-  offset: number;
 }
 
 export interface AllocationDto {
@@ -127,6 +127,6 @@ export interface AllocationDto {
   fromEnvelopeId: string | null;
   toEnvelopeId: string | null;
   amount: number;
-  note: string | null;
+  memo: string | null;
   createdAt: Date | string;
 }
