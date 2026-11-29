@@ -530,7 +530,7 @@ export function TransactionModal({
             </div>
 
             {formError && (
-              <p className="text-[12.5px] text-[var(--danger)]">{formError}</p>
+              <p className="text-[12.5px] text-[var(--negative)]">{formError}</p>
             )}
           </DialogBody>
 
@@ -565,7 +565,7 @@ export function TransactionModal({
                     size="sm"
                     disabled={isBusy}
                     onClick={() => setConfirmDelete(true)}
-                    className="text-[var(--danger)] hover:text-[var(--danger)]"
+                    className="text-[var(--negative)] hover:text-[var(--negative)]"
                   >
                     Delete
                   </Button>

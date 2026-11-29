@@ -141,7 +141,7 @@ export function TransactionsPage({
         </div>
       ) : txQuery.isError ? (
         <div className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center space-y-3">
-          <p className="text-[13px] text-[var(--danger)]">
+          <p className="text-[13px] text-[var(--negative)]">
             Failed to load transactions.
           </p>
           <Button

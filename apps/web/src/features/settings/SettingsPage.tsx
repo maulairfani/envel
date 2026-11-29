@@ -103,8 +103,8 @@ export function SettingsPage({
                 onClick={() => setTab(item.id)}
                 className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors ${
                   active
-                    ? "bg-[var(--surface-hover)] text-[var(--text-primary)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]/60 hover:text-[var(--text-primary)]"
+                    ? "bg-[var(--bg-well)] text-[var(--text-primary)] font-semibold"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -140,7 +140,7 @@ function SettingsGroup({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div>
           <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
@@ -222,7 +222,7 @@ function GeneralTab({ defaultCurrency }: { defaultCurrency?: string }) {
           <div>
             <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-primary)]">
               <span>Privacy mode</span>
-              <kbd className="rounded border border-[var(--border)] bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+              <kbd className="rounded border border-[var(--border)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
                 P
               </kbd>
             </div>
@@ -567,7 +567,7 @@ function McpTab() {
       <div className="space-y-4">
         <div className="space-y-1.5">
           <Label>Server URL</Label>
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-hover)]/50 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-well)] px-3 py-2">
             <span className="truncate font-mono text-[12.5px] text-[var(--text-primary)]">
               {mcpUrl}
             </span>
@@ -594,7 +594,7 @@ function McpTab() {
               Copy JSON
             </button>
           </div>
-          <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-hover)]/50 p-3 font-mono text-[12px] leading-relaxed text-[var(--text-primary)]">
+          <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg-well)] p-3 font-mono text-[12px] leading-relaxed text-[var(--text-primary)]">
             {snippet}
           </pre>
         </div>
@@ -1278,7 +1278,7 @@ function ArchiveTab() {
         description={`Real-time verification of account cash against Ready to Assign and envelopes (${formatMonthLabel(period)}).`}
       >
         {inv ? (
-          <div className="space-y-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-hover)]/40 p-4 text-[13px]">
+          <div className="space-y-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-well)] p-4 text-[13px]">
             <div className="flex justify-between">
               <span className="text-[var(--text-secondary)]">
                 Total cash across accounts

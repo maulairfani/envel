@@ -2,14 +2,18 @@ import * as React from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  Banknote,
   Eye,
   EyeOff,
+  Landmark,
   LayoutGrid,
   LogOut,
   Menu,
   Moon,
+  Pencil,
   Plus,
   Settings,
+  Smartphone,
   Sun,
   X,
 } from "lucide-react";
@@ -32,7 +36,20 @@ export interface AppShellProps {
   accountsLoading?: boolean;
   transactionCount?: number;
   onNewTransaction?: () => void;
+  onNewAccount?: () => void;
+  onEditAccount?: (account: AccountBalanceDto) => void;
+  onSelectAccount?: (account: AccountBalanceDto) => void;
   children: React.ReactNode;
+}
+
+function AccountTypeIcon({ type }: { type: AccountBalanceDto["type"] }) {
+  if (type === "ewallet") {
+    return <Smartphone className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
+  }
+  if (type === "cash") {
+    return <Banknote className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
+  }
+  return <Landmark className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
 }
 
 function getInitials(name?: string | null, email?: string): string {
@@ -50,6 +67,9 @@ export function AppShell({
   accountsLoading = false,
   transactionCount,
   onNewTransaction,
+  onNewAccount,
+  onEditAccount,
+  onSelectAccount,
   children,
 }: AppShellProps) {
   const navigate = useNavigate();
@@ -196,6 +216,20 @@ export function AppShell({
           <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
             Accounts
           </span>
+          {onNewAccount && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onNewAccount();
+              }}
+              title="Add account"
+              aria-label="Add account"
+              className="w-5 h-5 rounded-[var(--r-xs)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {accountsLoading ? (
@@ -212,14 +246,41 @@ export function AppShell({
             {activeAccounts.map((acc) => (
               <div
                 key={acc.id}
-                className="flex items-center justify-between px-2 py-1.5 rounded-[var(--r-sm)] text-[12.5px] hover:bg-[var(--bg-hover)] transition-colors"
+                className="group flex items-center justify-between px-2 py-1.5 rounded-[var(--r-sm)] text-[12.5px] hover:bg-[var(--bg-hover)] transition-colors"
               >
-                <span className="truncate text-[var(--text-secondary)]">
-                  {acc.name}
-                </span>
-                <span className="amount mono text-[12px] text-[var(--text-primary)] shrink-0 ml-2">
-                  {formatIDR(acc.balance)}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onSelectAccount?.(acc);
+                  }}
+                  className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <AccountTypeIcon type={acc.type} />
+                  <span className="truncate text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+                    {acc.name}
+                  </span>
+                </button>
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  {onEditAccount && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMobileOpen(false);
+                        onEditAccount(acc);
+                      }}
+                      title={`Edit ${acc.name}`}
+                      aria-label={`Edit ${acc.name}`}
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 max-[960px]:opacity-100 w-5 h-5 rounded-[var(--r-xs)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-active)] inline-flex items-center justify-center transition-opacity cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  )}
+                  <span className="amount mono text-[12px] text-[var(--text-primary)]">
+                    {formatIDR(acc.balance)}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
@@ -271,7 +332,12 @@ export function AppShell({
         </div>
 
         <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--r-sm)] bg-[var(--bg-well)]">
-          <div className="flex items-center gap-2 min-w-0">
+          <Link
+            to="/settings"
+            search={{ tab: "account" }}
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2 min-w-0 flex-1 no-underline"
+          >
             <div className="w-6 h-6 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10.5px] font-semibold flex items-center justify-center shrink-0">
               {getInitials(user.name, user.email)}
             </div>
@@ -280,7 +346,7 @@ export function AppShell({
                 {user.name || user.email}
               </div>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={handleSignOut}
