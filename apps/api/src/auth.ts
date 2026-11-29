@@ -38,7 +38,6 @@ export function createAuth(db: Db, env: Env) {
         defaultCurrency: {
           type: "string",
           defaultValue: "IDR",
-          fieldName: "default_currency",
         },
       },
     },
@@ -53,7 +52,7 @@ export function createAuth(db: Db, env: Env) {
     },
     advanced: {
       database: {
-        generateId: "uuid",
+        generateId: () => crypto.randomUUID(),
       },
     },
     plugins: [
