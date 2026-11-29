@@ -11,6 +11,10 @@
     "./schema": {
       "types": "./src/schema/index.ts",
       "default": "./src/schema/index.ts"
+    },
+    "./test-bootstrap": {
+      "types": "./src/test-bootstrap.ts",
+      "default": "./src/test-bootstrap.ts"
     }
   },
   "scripts": {

@@ -23,4 +23,7 @@ pnpm typecheck           # TypeScript strict check across all packages
 docker compose up -d     # Start PostgreSQL 19 (volume at /var/lib/postgresql)
 pnpm db:migrate          # Apply Drizzle migrations + RLS policies (uses DATABASE_OWNER_URL)
 pnpm dev:api             # Start Hono API + Better Auth + MCP server
+pnpm test                # Run all Vitest suites (unit + integration/contract)
+pnpm test:unit           # Run Layer 1 unit tests (no database required)
+pnpm test:integration    # Run Layer 2 + 3 integration/contract tests (envel_test DB)
 ```
