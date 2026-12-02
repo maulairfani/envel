@@ -6,3 +6,11 @@ dist/
 HANDOFF.md
 *.log
 .turbo/
+*.xlsx
+*.csv
+*.sql
+!packages/db/drizzle/*.sql
+!packages/db/docker/*.sql
+*.dump
+*.bak
+backups/
