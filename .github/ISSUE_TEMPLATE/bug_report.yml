@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a bug in Envel (API, MCP, Web, Core, or DB)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: Steps to reproduce the behavior (API request, MCP tool call, or UI flow).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - apps/api (REST / Auth)
+        - apps/api (MCP)
+        - apps/web (Dashboard)
+        - packages/core
+        - packages/db
+        - packages/contracts
+        - CI / Docker / Tooling
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: Logs & Invariant Impact
+      description: Paste relevant logs, error messages, or note whether the ZBB invariant (`SUM(Account Balances) == RTA + SUM(Envelope Available)`) or 3-axis decoupling is affected.

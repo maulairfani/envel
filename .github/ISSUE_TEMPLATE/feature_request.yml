@@ -1,0 +1,35 @@
+name: Feature Request
+description: Propose a new feature or enhancement for Envel
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Goal
+      description: What problem does this solve, or what capability does it add?
+    validations:
+      required: true
+
+  - type: textarea
+    id: zbb-impact
+    attributes:
+      label: 3-Axis & ZBB Impact
+      description: How does this interact with Account × Category × Envelope decoupling and the ledger-derived ZBB invariant?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - apps/api (REST / Auth)
+        - apps/api (MCP)
+        - apps/web (Dashboard)
+        - packages/core
+        - packages/db
+        - packages/contracts
+        - Docs / Governance / CI
+    validations:
+      required: true
