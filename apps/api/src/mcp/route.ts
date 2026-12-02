@@ -32,10 +32,26 @@ export function mountMcpRoutes(
     });
 
     await server.connect(transport);
-    try {
-      return await transport.handleRequest(c.req.raw);
-    } finally {
+
+    const response = await transport.handleRequest(c.req.raw);
+    // The transport streams the JSON-RPC response. Closing the server inside a
+    // `finally` aborts the stream before it is flushed (clients time out on
+    // initialize), so tear down only once the body has been fully written.
+    if (!response.body) {
       await server.close();
+      return response;
     }
+    const body = response.body.pipeThrough(
+      new TransformStream({
+        flush() {
+          void server.close();
+          void transport.close();
+        },
+      }),
+    );
+    return new Response(body, {
+      status: response.status,
+      headers: response.headers,
+    });
   });
 }
