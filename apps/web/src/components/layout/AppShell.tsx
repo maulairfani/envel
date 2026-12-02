@@ -44,10 +44,14 @@ export interface AppShellProps {
 
 function AccountTypeIcon({ type }: { type: AccountBalanceDto["type"] }) {
   if (type === "ewallet") {
-    return <Smartphone className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
+    return (
+      <Smartphone className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+    );
   }
   if (type === "cash") {
-    return <Banknote className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
+    return (
+      <Banknote className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+    );
   }
   return <Landmark className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
 }
@@ -179,9 +183,7 @@ export function AppShell({
         {navItems.map((item) => {
           const Icon = item.icon;
           const active =
-            item.to === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.to);
+            item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
           return (
             <Link
               key={item.to}

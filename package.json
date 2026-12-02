@@ -9,11 +9,15 @@
     "dev:api": "pnpm --filter @envel/api dev",
     "dev:web": "pnpm --filter @envel/web dev",
     "build:web": "pnpm --filter @envel/web build",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check .",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
     "@types/node": "^22.10.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",

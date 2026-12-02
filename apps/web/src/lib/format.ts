@@ -31,7 +31,11 @@ export function formatIDR(
  * Returns `null` if the input cannot be parsed into a finite non-negative integer.
  */
 export function parseAmountInput(raw: string): number | null {
-  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, "").replace(/^rp/, "");
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/^rp/, "");
   if (!cleaned) return null;
 
   const suffixMatch = cleaned.match(/^([0-9.,]+)(k|rb|m|jt)?$/);

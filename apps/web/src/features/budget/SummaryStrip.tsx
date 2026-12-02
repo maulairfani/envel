@@ -32,9 +32,7 @@ export function SummaryStrip({
       <div className="summary-cell">
         <div className="summary-label">
           <span>Ready to Assign</span>
-          {readyToAssign < 0 && (
-            <Badge variant="negative">Over-assigned</Badge>
-          )}
+          {readyToAssign < 0 && <Badge variant="negative">Over-assigned</Badge>}
         </div>
         <div className={`summary-value amount ${rtaClass}`}>
           {formatIDR(readyToAssign)}

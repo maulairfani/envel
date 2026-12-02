@@ -38,16 +38,22 @@ export function InvariantModal({
           <div className="budget-well flex flex-col gap-2.5 text-[13px]">
             <div className="flex items-center justify-between">
               <span className="text-secondary">Account cash</span>
-              <strong className="amount">{formatIDR(invariant.totalCash)}</strong>
+              <strong className="amount">
+                {formatIDR(invariant.totalCash)}
+              </strong>
             </div>
             <div className="h-px bg-[var(--border)]" />
             <div className="flex items-center justify-between">
               <span className="text-secondary">Ready to Assign</span>
-              <strong className="amount">{formatIDR(invariant.totalRta)}</strong>
+              <strong className="amount">
+                {formatIDR(invariant.totalRta)}
+              </strong>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-secondary">Envelopes available</span>
-              <strong className="amount">{formatIDR(activeEnvelopesSum)}</strong>
+              <strong className="amount">
+                {formatIDR(activeEnvelopesSum)}
+              </strong>
             </div>
             {archivedBalance !== 0 && (
               <div className="flex items-center justify-between text-[12px] text-warning">

@@ -87,8 +87,12 @@ export const updateEnvelopeGroupSchema = z.object({
   sortOrder: z.number().int().optional(),
 });
 
-export type CreateEnvelopeGroupInput = z.infer<typeof createEnvelopeGroupSchema>;
-export type UpdateEnvelopeGroupInput = z.infer<typeof updateEnvelopeGroupSchema>;
+export type CreateEnvelopeGroupInput = z.infer<
+  typeof createEnvelopeGroupSchema
+>;
+export type UpdateEnvelopeGroupInput = z.infer<
+  typeof updateEnvelopeGroupSchema
+>;
 
 // ============================================================================
 // Envelopes
@@ -230,7 +234,9 @@ export type RecordExpenseInput = z.infer<typeof recordExpenseSchema>;
 export type RecordIncomeInput = z.infer<typeof recordIncomeSchema>;
 export type RecordTransferInput = z.infer<typeof recordTransferSchema>;
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
-export type ListTransactionsFilter = z.infer<typeof listTransactionsFilterSchema>;
+export type ListTransactionsFilter = z.infer<
+  typeof listTransactionsFilterSchema
+>;
 
 // ============================================================================
 // Allocations

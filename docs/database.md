@@ -315,6 +315,7 @@ CREATE INDEX idx_alloc_user_to_env
 ## 6. Row-Level Security (RLS) & Database Roles
 
 ### Role Setup
+
 Run migrations as the table owner role (e.g., `envel_owner` / `postgres`). Run the application (`apps/api`) as a dedicated non-superuser role (`envel_app`) so RLS can never be bypassed:
 
 ```sql
@@ -326,6 +327,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 ```
 
 ### RLS Policies (Applied to Every Domain Table)
+
 Apply the exact same fail-closed pattern to `accounts`, `categories`, `envelope_groups`, `envelopes`, `transactions`, and `budget_allocations`:
 
 ```sql
@@ -356,6 +358,7 @@ END $$;
 ```
 
 ### Per-Request Transaction Context
+
 Every domain DB operation runs inside a transaction with transaction-local `app.user_id`:
 
 ```sql
@@ -371,6 +374,7 @@ Because `is_local = true`, the setting is automatically cleared when the transac
 All queries below assume `app.user_id` is set in the active transaction (RLS automatically scopes every table to the authenticated user).
 
 ### 7.1 Account Balances
+
 ```sql
 SELECT
     a.id,
@@ -394,6 +398,7 @@ ORDER BY a.created_at;
 ```
 
 ### 7.2 Monthly Envelope Summary (`rollover`, `assigned`, `spent`, `available`)
+
 Parameter: `$1::date` = first day of target month (e.g., `'2026-11-01'`).
 
 ```sql
@@ -458,6 +463,7 @@ ORDER BY e.sort_order, e.name;
 ```
 
 ### 7.3 Ready to Assign (RTA) — Current Total
+
 ```sql
 SELECT (
     COALESCE((SELECT SUM(amount) FROM transactions WHERE type = 'income'), 0)
@@ -475,6 +481,7 @@ SELECT (
 ```
 
 ### 7.4 Category Spending Analytics (with Optional Envelope Breakdown)
+
 Parameters: `$1::date` (`from_date` inclusive), `$2::date` (`to_date` inclusive).
 
 ```sql
@@ -514,6 +521,7 @@ ORDER BY total_spent DESC;
 ```
 
 ### 7.5 ZBB Invariant Audit Query
+
 Must always return `discrepancy = 0`:
 
 ```sql

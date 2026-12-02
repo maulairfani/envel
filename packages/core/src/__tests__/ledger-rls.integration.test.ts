@@ -392,9 +392,9 @@ describe("Layer 2: Multi-month Pure Rollover, Backdated Recalculation & 3-Axis A
       expect(
         oct.envelopes.find((e) => e.id === envGroceries.id)?.available,
       ).toBe(150_000);
-      expect(
-        oct.envelopes.find((e) => e.id === envFun.id)?.available,
-      ).toBe(-50_000);
+      expect(oct.envelopes.find((e) => e.id === envFun.id)?.available).toBe(
+        -50_000,
+      );
 
       const nov = await getWorkspace(tx, "2026-11");
       expect(nov.invariant.discrepancy).toBe(0);
@@ -435,8 +435,7 @@ describe("Layer 2: Multi-month Pure Rollover, Backdated Recalculation & 3-Axis A
       });
       expect(
         matrix.some(
-          (row) =>
-            row.categoryId === catFun.id && row.envelopeId === envFun.id,
+          (row) => row.categoryId === catFun.id && row.envelopeId === envFun.id,
         ),
       ).toBe(true);
     });

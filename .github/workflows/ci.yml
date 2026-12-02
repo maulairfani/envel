@@ -43,6 +43,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Lint & Format (Biome)
+        run: pnpm check
+
+      - name: Build web
+        run: pnpm build:web
+
       - name: Unit tests
         run: pnpm test:unit
 
@@ -54,3 +60,12 @@ jobs:
           BETTER_AUTH_SECRET: ci-test-secret-must-be-at-least-32-chars
           BETTER_AUTH_URL: http://localhost:3000
         run: pnpm test:integration
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build API Docker image
+        run: docker build -f apps/api/Dockerfile .

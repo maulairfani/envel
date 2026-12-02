@@ -3,7 +3,12 @@ import type {
   EnvelopeGroupDto,
   MonthlyEnvelopeSummaryDto,
 } from "@envel/contracts";
-import { Archive, ArrowLeftRight, ChevronDown, ChevronRight } from "lucide-react";
+import {
+  Archive,
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
 import { Badge } from "../../components/ui/Badge";
 import { formatIDR } from "../../lib/format";
 import type { AllocationMode } from "./AllocationModal";
@@ -38,9 +43,8 @@ export function BudgetTable({
   onOpenAllocation,
   onArchiveEnvelope,
 }: BudgetTableProps) {
-  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>(
-    loadCollapsedGroups,
-  );
+  const [collapsed, setCollapsed] =
+    React.useState<Record<string, boolean>>(loadCollapsedGroups);
 
   const toggleGroup = (groupKey: string) => {
     setCollapsed((prev) => {

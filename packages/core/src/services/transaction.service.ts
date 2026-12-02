@@ -79,10 +79,7 @@ export async function listTransactions(
   if (filter.search) {
     const pattern = `%${filter.search}%`;
     conditions.push(
-      or(
-        ilike(transactions.payee, pattern),
-        ilike(transactions.memo, pattern),
-      ),
+      or(ilike(transactions.payee, pattern), ilike(transactions.memo, pattern)),
     );
   }
 
@@ -264,11 +261,7 @@ export async function updateTransaction(
         "Transfer transactions require a distinct transferAccountId and must not have categoryId or envelopeId",
       );
     }
-    await assertActiveAccount(
-      tx,
-      nextTransferAccountId,
-      "Destination account",
-    );
+    await assertActiveAccount(tx, nextTransferAccountId, "Destination account");
   }
 
   const [updated] = await tx

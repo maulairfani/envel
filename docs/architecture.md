@@ -6,13 +6,14 @@ Envel v2 is a zero-based envelope budgeting system built on **complete separatio
 
 Every expense transaction answers three completely independent questions:
 
-| Axis | Question | Examples |
-| :--- | :--- | :--- |
-| **Account** | Where did the physical money leave from? | BCA, GoPay, Cash |
-| **Category** | What was the money spent on? | Food, Transport, Lodging, Coffee |
-| **Envelope** | Which budget bucket pays for it? | Daily Needs, Vacation Trip, Emergency Fund |
+| Axis         | Question                                 | Examples                                   |
+| :----------- | :--------------------------------------- | :----------------------------------------- |
+| **Account**  | Where did the physical money leave from? | BCA, GoPay, Cash                           |
+| **Category** | What was the money spent on?             | Food, Transport, Lodging, Coffee           |
+| **Envelope** | Which budget bucket pays for it?         | Daily Needs, Vacation Trip, Emergency Fund |
 
 ### Core Rules
+
 1. **Every expense MUST have a `Category`** for spending tracking and analytics.
 2. **Every expense MUST be funded by an `Envelope`** for zero-based budget control.
 3. **Zero structural coupling between `Category` and `Envelope`:** An envelope does not own categories, and choosing a category never forces a specific envelope.
@@ -30,11 +31,13 @@ Every expense transaction answers three completely independent questions:
 Envel v2 is **ledger-derived**: neither account balances nor monthly envelope `carryover` values are stored as mutable columns. All figures are computed directly from `transactions` and `budget_allocations`.
 
 ### Fundamental Invariant
+
 At any point in time, the following identity MUST hold for each user:
 
 $$\sum \text{Account Balances} \equiv \text{Ready to Assign (RTA)} + \sum \text{Envelope Available Balances}$$
 
 ### Derived Formulas
+
 1. **Account Balance** (per account):
    $$\text{Balance} = (\text{Income} + \text{Transfer In}) - (\text{Expense} + \text{Transfer Out})$$
 2. **Envelope Available Balance** (cumulative, with pure rollover):
@@ -46,11 +49,12 @@ $$\sum \text{Account Balances} \equiv \text{Ready to Assign (RTA)} + \sum \text{
    - `available` = `rollover + assigned - spent`
 3. **Ready to Assign (RTA)**:
    $$\text{RTA} = \text{Total Income} - (\text{Assigned from RTA} - \text{Withdrawn to RTA})$$
-   *(Reallocating between two envelopes does not change RTA.)*
+   _(Reallocating between two envelopes does not change RTA.)_
 4. **Category Spending Analytics** (for any date range):
    $$\text{Category Total} = \sum \text{Expense amounts in that Category}$$
 
 ### Pure Rollover Policy
+
 - Unspent positive envelope balances automatically roll over into the next month.
 - Overspent (negative) envelope balances also carry forward transparently into the next month until covered by a new allocation.
 - Editing or deleting historical transactions or allocations automatically updates all subsequent months with zero carryover drift.
@@ -59,11 +63,11 @@ $$\sum \text{Account Balances} \equiv \text{Ready to Assign (RTA)} + \sum \text{
 
 ## 3. System Architecture
 
-Envel v2 uses a **Modular Monolith** backend serving both the **REST API** (for future Dashboard and external clients) and the **MCP Server** (for AI clients like Claude and ChatGPT) from one unified process, backed by a single **PostgreSQL 19** database.
+Envel v2 uses a **Modular Monolith** backend serving both the **REST API** (for the web dashboard and external clients) and the **MCP Server** (for AI clients like Claude and ChatGPT) from one unified process, backed by a single **PostgreSQL 19** database.
 
 ```mermaid
 flowchart LR
-    WEB["Web Dashboard<br/>(Deferred — Separate Discussion)"]
+    WEB["Web Dashboard<br/>(apps/web — React 19 + Vite)"]
     AI["MCP Clients<br/>(Claude, ChatGPT, etc.)"]
 
     subgraph API["apps/api (Hono — Single Process)"]
@@ -76,7 +80,7 @@ flowchart LR
 
     PG[("PostgreSQL 19<br/>Single Schema + RLS")]
 
-    WEB -.->|Session Cookie / Bearer| REST
+    WEB -->|Session Cookie / Bearer| REST
     AI -->|OAuth 2.1 + PKCE + DCR| MCP
     REST & MCP --> AUTH
     REST & MCP --> CORE
@@ -84,6 +88,7 @@ flowchart LR
 ```
 
 ### Architectural Principles
+
 1. **Single Source of Truth (`packages/core`):** All domain rules, ZBB calculations, validations, and analytics live in `packages/core`. Both REST routes and MCP tools are thin adapters calling the exact same service functions.
 2. **No Inter-Service HTTP Hops:** Auth, REST, and MCP share one TypeScript runtime and one database connection pool.
 3. **Integer Money Representation:** All monetary amounts are stored and computed as positive integer minor units (`BIGINT` in PostgreSQL; whole IDR rupiah by default). No floating-point arithmetic is used for balances.
@@ -93,16 +98,17 @@ flowchart LR
 
 ## 4. Tech Stack
 
-| Layer | Technology | Notes |
-| :--- | :--- | :--- |
-| **Language & Runtime** | TypeScript (strict), Node.js 22+ | End-to-end type safety across DB, Core, API, and MCP |
-| **Monorepo** | `pnpm` workspaces | Fast installs, clean internal package boundaries |
-| **HTTP Framework** | **Hono** | Lightweight, typed routing for REST, Auth, and MCP |
-| **MCP Server** | **`@modelcontextprotocol/sdk`** | Streamable HTTP transport at `/mcp`, Zod schemas |
-| **Auth** | **Better Auth** (self-hosted) | Email/password sessions + MCP OAuth 2.1 plugin (PKCE, DCR, `.well-known` metadata) stored in the same PostgreSQL database |
-| **ORM & Migrations** | **Drizzle ORM** + `drizzle-kit` | SQL-first, lightweight, clean support for CTEs and PostgreSQL features |
-| **Database** | **PostgreSQL 19** (`postgres:19-alpine`) | Native `uuidv7()`, `CHECK` constraints, Row-Level Security |
-| **Validation** | **Zod** | Shared input/output schemas across Core, REST, and MCP |
+| Layer                      | Technology                                  | Notes                                                                                                                     |
+| :------------------------- | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------ |
+| **Language & Runtime**     | TypeScript (strict), Node.js 22+            | End-to-end type safety across DB, Core, API, and MCP                                                                      |
+| **Monorepo**               | `pnpm` workspaces                           | Fast installs, clean internal package boundaries                                                                          |
+| **HTTP Framework**         | **Hono**                                    | Lightweight, typed routing for REST, Auth, and MCP                                                                        |
+| **MCP Server**             | **`@modelcontextprotocol/sdk`**             | Streamable HTTP transport at `/mcp`, Zod schemas                                                                          |
+| **Auth**                   | **Better Auth** (self-hosted)               | Email/password sessions + MCP OAuth 2.1 plugin (PKCE, DCR, `.well-known` metadata) stored in the same PostgreSQL database |
+| **ORM & Migrations**       | **Drizzle ORM** + `drizzle-kit`             | SQL-first, lightweight, clean support for CTEs and PostgreSQL features                                                    |
+| **Database**               | **PostgreSQL 19** (`postgres:19-alpine`)    | Native `uuidv7()`, `CHECK` constraints, Row-Level Security                                                                |
+| **Validation & Contracts** | **Zod** + `@envel/contracts`                | Shared input/output schemas across Core, REST, MCP, and Web                                                               |
+| **Web Client**             | **React 19** + Vite + TanStack Router/Query | Type-safe SPA dashboard consuming `/api/v1` and Better Auth                                                               |
 
 ---
 
@@ -111,16 +117,21 @@ flowchart LR
 Instead of per-user database schemas, Envel v2 uses a **single schema with `user_id` on every domain table + PostgreSQL Row-Level Security (RLS)**.
 
 ### Enforcement Flow
+
 1. Every authenticated request (REST session cookie/Bearer token or MCP OAuth 2.1 access token) resolves a verified `userId: UUID` via Better Auth.
 2. Database access runs inside a helper `withUserContext(userId, async (tx) => ...)` that opens a transaction and executes:
+
    ```sql
    SELECT set_config('app.user_id', $1, true);
    ```
+
    (`is_local = true` scopes the setting strictly to the current transaction, safe with connection pooling.)
 3. PostgreSQL RLS policies on all domain tables enforce:
+
    ```sql
    user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
    ```
+
    - **Fail-closed:** If `app.user_id` is unset or empty, queries return 0 rows and writes are rejected.
 4. **Database Role Separation:**
    - **Migration role** (e.g., `envel_owner` / `postgres`): owns tables and runs Drizzle migrations.
@@ -132,21 +143,22 @@ Instead of per-user database schemas, Envel v2 uses a **single schema with `user
 
 `packages/core` exposes domain services that accept a scoped DB transaction (`tx`) and `userId`:
 
-| Module | Responsibilities | Key Domain Rules |
-| :--- | :--- | :--- |
-| **`AccountService`** | CRUD & archive accounts (`cash`, `bank`, `ewallet`), fetch account balances | Unique name per user; prevent hard-delete if referenced by transactions (use `is_archived = true`); optional opening balance creates an `income` transaction |
-| **`CategoryService`** | CRUD & archive categories (`expense` \| `income`), optional 1-level `parent_id` | Unique `(kind, name)` per user; prevent nesting deeper than 1 level; prevent hard-delete if referenced |
-| **`EnvelopeService`** | CRUD & archive `envelope_groups` and `envelopes` (including targets) | Unique name per user; prevent archiving an envelope with non-zero available balance unless user explicitly reallocates first (or flag clearly); prevent hard-delete if referenced |
-| **`TransactionService`** | Create, update, delete, list/filter `expense`, `income`, `transfer` | Enforce 3-axis rules (`expense` requires both `category_id` & `envelope_id`, `income` has `envelope_id = null`, `transfer` has `transfer_account_id != account_id` and no category/envelope); validate category `kind` matches transaction type (`expense` vs `income`); reject referencing archived entities on new transactions |
-| **`AllocationService`** | Assign from RTA -> Envelope, move Envelope -> Envelope, withdraw Envelope -> RTA, list allocation history | Normalize `period` to `YYYY-MM-01`; `amount > 0`; `from_envelope_id` and `to_envelope_id` cannot both be null or identical |
-| **`BudgetQueryService`** | Workspace snapshot: account balances, RTA, monthly envelope breakdown (`rollover`, `assigned`, `spent`, `available`), ZBB invariant check | All figures derived from ledger CTEs; never read stale cached balances |
-| **`AnalyticsService`** | Category spending breakdown by date range, Category × Envelope matrix, monthly trend, income vs expense summary | Strictly computed on `transactions` (`expense` / `income`), independent of envelope structure |
+| Module                   | Responsibilities                                                                                                                          | Key Domain Rules                                                                                                                                                                                                                                                                                                                  |
+| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`AccountService`**     | CRUD & archive accounts (`cash`, `bank`, `ewallet`), fetch account balances                                                               | Unique name per user; prevent hard-delete if referenced by transactions (use `is_archived = true`); optional opening balance creates an `income` transaction                                                                                                                                                                      |
+| **`CategoryService`**    | CRUD & archive categories (`expense` \| `income`), optional 1-level `parent_id`                                                           | Unique `(kind, name)` per user; prevent nesting deeper than 1 level; prevent hard-delete if referenced                                                                                                                                                                                                                            |
+| **`EnvelopeService`**    | CRUD & archive `envelope_groups` and `envelopes` (including targets)                                                                      | Unique name per user; prevent archiving an envelope with non-zero available balance unless user explicitly reallocates first (or flag clearly); prevent hard-delete if referenced                                                                                                                                                 |
+| **`TransactionService`** | Create, update, delete, list/filter `expense`, `income`, `transfer`                                                                       | Enforce 3-axis rules (`expense` requires both `category_id` & `envelope_id`, `income` has `envelope_id = null`, `transfer` has `transfer_account_id != account_id` and no category/envelope); validate category `kind` matches transaction type (`expense` vs `income`); reject referencing archived entities on new transactions |
+| **`AllocationService`**  | Assign from RTA -> Envelope, move Envelope -> Envelope, withdraw Envelope -> RTA, list allocation history                                 | Normalize `period` to `YYYY-MM-01`; `amount > 0`; `from_envelope_id` and `to_envelope_id` cannot both be null or identical                                                                                                                                                                                                        |
+| **`BudgetQueryService`** | Workspace snapshot: account balances, RTA, monthly envelope breakdown (`rollover`, `assigned`, `spent`, `available`), ZBB invariant check | All figures derived from ledger CTEs; never read stale cached balances                                                                                                                                                                                                                                                            |
+| **`AnalyticsService`**   | Category spending breakdown by date range, Category × Envelope matrix, monthly trend, income vs expense summary                           | Strictly computed on `transactions` (`expense` / `income`), independent of envelope structure                                                                                                                                                                                                                                     |
 
 ---
 
 ## 7. Interface Layer (`apps/api`)
 
 ### 7.1 REST API (`/api/v1`)
+
 Designed for the upcoming Web Dashboard and programmatic access. All endpoints require authentication and return JSON.
 
 - `GET /api/v1/workspace?period=YYYY-MM` — full snapshot (accounts + balances, RTA, envelopes with rollover/assigned/spent/available, invariant status)
@@ -159,6 +171,7 @@ Designed for the upcoming Web Dashboard and programmatic access. All endpoints r
 - `GET /api/v1/analytics/categories?from=YYYY-MM-DD&to=YYYY-MM-DD` (breakdown by category + optional `groupBy=envelope` cross-tab)
 
 ### 7.2 MCP Server (`/mcp`)
+
 Streamable HTTP MCP endpoint authenticated via Better Auth OAuth 2.1 access tokens. Tools directly invoke `packages/core` services:
 
 - **Workspace & Inspection:** `get_workspace`, `get_category_analytics`
@@ -167,7 +180,9 @@ Streamable HTTP MCP endpoint authenticated via Better Auth OAuth 2.1 access toke
 - **Master Data:** `manage_account`, `manage_category`, `manage_envelope_group`, `manage_envelope`
 
 ### 7.3 Auth Endpoints (`/api/auth/*` & `/.well-known/*`)
+
 Handled by Better Auth:
+
 - Session-based authentication for future Web Dashboard (`/api/auth/*`)
 - OAuth 2.1 Authorization Server + Dynamic Client Registration + Protected Resource Metadata (`/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`) for MCP clients
 
@@ -179,14 +194,16 @@ Handled by Better Auth:
 envel/
 ├── apps/
 │   ├── api/                    # Hono server: REST (/api/v1), MCP (/mcp), Better Auth (/api/auth)
-│   └── web/                    # [DEFERRED] Next.js Dashboard — separate design discussion
+│   └── web/                    # React 19 + Vite + TanStack Router/Query web dashboard
 ├── packages/
+│   ├── contracts/              # Shared Zod schemas and API/domain contracts
 │   ├── db/                     # Drizzle schema (auth + domain), SQL migrations, RLS helper
 │   └── core/                   # Domain services, ZBB query builders, Zod schemas
 ├── docs/
+│   ├── adr/                    # Architecture Decision Records
 │   ├── architecture.md         # This document
 │   └── database.md             # Complete PostgreSQL 19 schema, RLS policies, reference SQL
-├── docker-compose.yml          # PostgreSQL 19 + api (web added later)
+├── docker-compose.yml          # PostgreSQL 19 + api
 ├── package.json
 └── pnpm-workspace.yaml
 ```
@@ -195,14 +212,19 @@ envel/
 
 ## 9. Scope Boundaries & Deferred Features
 
-### Phase 1 (Current Target)
-- Monorepo setup (`pnpm`, TypeScript, Docker Compose with PostgreSQL 19)
+Future feature milestones are tracked in **GitHub Milestones** rather than static phase lists.
+
+### Active Scope
+
+- Monorepo setup (`pnpm`, TypeScript, Biome, Docker Compose with PostgreSQL 19)
 - `packages/db`: Drizzle schema, migrations, Better Auth tables, RLS policies & role setup
+- `packages/contracts`: Shared Zod schemas and API contracts
 - `packages/core`: All domain services, ZBB rollover/RTA engine, category analytics, unit/integration tests
 - `apps/api`: Hono server with Better Auth (incl. MCP OAuth 2.1), REST API (`/api/v1`), and MCP Server (`/mcp`)
+- `apps/web`: React 19 + Vite + TanStack Router/Query web dashboard
 
-### Explicitly Deferred (Do NOT build in Phase 1)
-- **Web Dashboard (`apps/web`)**: Deferred for a dedicated UI/UX and architecture discussion. *(Note: Better Auth MCP OAuth login/consent screens can use minimal placeholder routes or wait until Dashboard discussion is finalized.)*
-- **Loans & Credit Cards**: Credit cards are modeled as revolving liabilities/loans and will be designed as a dedicated `loans`/liability module in a later phase without altering the cash-based ledger core.
+### Explicitly Deferred
+
+- **Loans & Credit Cards**: Credit cards are modeled as revolving liabilities/loans and will be designed as a dedicated `loans`/liability module without altering the cash-based ledger core.
 - **Split Transactions**: Deferred for simplicity; if needed later, can be introduced cleanly without breaking single-line transactions.
-- **Built-in AI Chat Agent**: External MCP clients cover AI interaction in Phase 1.
+- **Built-in AI Chat Agent**: External MCP clients cover AI interaction.

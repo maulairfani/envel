@@ -34,7 +34,10 @@ export const accounts = pgTable(
   },
   (table) => [
     unique("uq_accounts_user_name").on(table.userId, table.name),
-    check("chk_accounts_type", sql`${table.type} IN ('cash', 'bank', 'ewallet')`),
+    check(
+      "chk_accounts_type",
+      sql`${table.type} IN ('cash', 'bank', 'ewallet')`,
+    ),
     index("idx_accounts_user").on(table.userId),
   ],
 );
@@ -139,10 +142,7 @@ export const envelopes = pgTable(
       "chk_envelopes_target_type",
       sql`${table.targetType} IN ('spend_monthly', 'save_monthly', 'save_total', 'save_by_date')`,
     ),
-    check(
-      "chk_envelopes_target_amount",
-      sql`${table.targetAmount} > 0`,
-    ),
+    check("chk_envelopes_target_amount", sql`${table.targetAmount} > 0`),
     check(
       "chk_envelopes_target_consistency",
       sql`(${table.targetType} IS NULL AND ${table.targetAmount} IS NULL AND ${table.targetDate} IS NULL) OR (${table.targetType} IS NOT NULL AND ${table.targetAmount} IS NOT NULL)`,
