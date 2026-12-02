@@ -535,7 +535,9 @@ function AccountTab({
 
 function McpTab() {
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://envel.app";
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://envel.app";
   const mcpUrl = `${origin}/mcp`;
   const snippet = JSON.stringify(
     {
@@ -617,7 +619,9 @@ function CategoriesTab() {
   const [editingCatName, setEditingCatName] = React.useState("");
 
   const [newGroupName, setNewGroupName] = React.useState("");
-  const [editingGroupId, setEditingGroupId] = React.useState<string | null>(null);
+  const [editingGroupId, setEditingGroupId] = React.useState<string | null>(
+    null,
+  );
   const [editingGroupName, setEditingGroupName] = React.useState("");
 
   const { data: categories = [] } = useQuery({
@@ -841,7 +845,10 @@ function CategoriesTab() {
               );
               const isEditing = editingCatId === parent.id;
               return (
-                <div key={parent.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                <div
+                  key={parent.id}
+                  className="space-y-2 py-3 first:pt-0 last:pb-0"
+                >
                   <div className="flex items-center justify-between gap-2">
                     {isEditing ? (
                       <div className="flex flex-1 items-center gap-2">
@@ -927,7 +934,9 @@ function CategoriesTab() {
                           <span>{ch.name}</span>
                           <button
                             type="button"
-                            onClick={() => archiveCategoryMutation.mutate(ch.id)}
+                            onClick={() =>
+                              archiveCategoryMutation.mutate(ch.id)
+                            }
                             className="text-[11px] leading-none text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                             title={`Archive ${ch.name}`}
                             aria-label={`Archive ${ch.name}`}
@@ -1068,7 +1077,8 @@ function ArchiveTab() {
 
   const { data: workspace } = useQuery({
     queryKey: queryKeys.workspace(period),
-    queryFn: () => apiFetch<WorkspaceSnapshotDto>(`/workspace?period=${period}`),
+    queryFn: () =>
+      apiFetch<WorkspaceSnapshotDto>(`/workspace?period=${period}`),
   });
 
   const { data: allEnvelopes = [] } = useQuery({
@@ -1091,13 +1101,7 @@ function ArchiveTab() {
   const archivedCategories = allCategories.filter((c) => c.isArchived);
 
   const restoreMutation = useMutation({
-    mutationFn: async ({
-      kind,
-      id,
-    }: {
-      kind: ArchiveSubTab;
-      id: string;
-    }) => {
+    mutationFn: async ({ kind, id }: { kind: ArchiveSubTab; id: string }) => {
       await apiFetch(`/${kind}/${id}/archive`, {
         method: "POST",
         body: JSON.stringify({ archived: false }),

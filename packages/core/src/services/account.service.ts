@@ -82,11 +82,7 @@ export async function updateAccount(
   return updated!;
 }
 
-export async function archiveAccount(
-  tx: DbTx,
-  id: string,
-  archived = true,
-) {
+export async function archiveAccount(tx: DbTx, id: string, archived = true) {
   await getAccountById(tx, id);
   const [updated] = await tx
     .update(accounts)

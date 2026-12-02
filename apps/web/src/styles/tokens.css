@@ -76,7 +76,8 @@
   --info-border: #dbeafe;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
-  --shadow-modal: 0 20px 50px -12px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--border);
+  --shadow-modal:
+    0 20px 50px -12px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--border);
 
   --r-xs: 5px;
   --r-sm: 7px;
@@ -123,7 +124,8 @@
   --info-border: rgba(59, 130, 246, 0.24);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-strong);
+  --shadow-modal:
+    0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-strong);
 }
 
 @layer base {

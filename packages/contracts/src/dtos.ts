@@ -1,4 +1,9 @@
-import type { AccountType, CategoryKind, TargetType, TransactionType } from "./schemas.js";
+import type {
+  AccountType,
+  CategoryKind,
+  TargetType,
+  TransactionType,
+} from "./schemas.js";
 
 export interface ApiDataResponse<T> {
   data: T;

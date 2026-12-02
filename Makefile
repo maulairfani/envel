@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install up down logs db-up migrate dev typecheck test test-unit test-integration reset-db
+.PHONY: help install up down logs db-up migrate dev dev-web build-web lint format check typecheck test test-unit test-integration reset-db
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -25,6 +25,21 @@ migrate: ## Run database migrations
 
 dev: ## Start API in local watch mode
 	pnpm dev:api
+
+dev-web: ## Start web dashboard in local dev mode
+	pnpm dev:web
+
+build-web: ## Build web dashboard for production
+	pnpm build:web
+
+lint: ## Run Biome linter
+	pnpm lint
+
+format: ## Format codebase with Biome
+	pnpm format
+
+check: ## Run Biome lint & format check
+	pnpm check
 
 typecheck: ## Run TypeScript typecheck across all packages
 	pnpm typecheck

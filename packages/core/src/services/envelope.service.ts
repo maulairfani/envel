@@ -215,11 +215,15 @@ export async function updateEnvelope(
       ...(input.groupId !== undefined ? { groupId: input.groupId } : {}),
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
       ...(input.color !== undefined ? { color: input.color } : {}),
-      ...(input.targetType !== undefined ? { targetType: input.targetType } : {}),
+      ...(input.targetType !== undefined
+        ? { targetType: input.targetType }
+        : {}),
       ...(input.targetAmount !== undefined
         ? { targetAmount: input.targetAmount }
         : {}),
-      ...(input.targetDate !== undefined ? { targetDate: input.targetDate } : {}),
+      ...(input.targetDate !== undefined
+        ? { targetDate: input.targetDate }
+        : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
     })
     .where(eq(envelopes.id, id))

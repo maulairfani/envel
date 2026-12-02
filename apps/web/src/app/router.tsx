@@ -30,7 +30,11 @@ import { authClient } from "../lib/auth";
 import { currentMonthPeriod, normalizeMonthKey } from "../lib/format";
 import { queryKeys } from "../lib/query-keys";
 
-const VALID_TX_TYPES = new Set<TransactionType>(["expense", "income", "transfer"]);
+const VALID_TX_TYPES = new Set<TransactionType>([
+  "expense",
+  "income",
+  "transfer",
+]);
 const VALID_SETTINGS_TABS = new Set<SettingsTab>([
   "general",
   "account",

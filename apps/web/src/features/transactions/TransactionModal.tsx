@@ -116,8 +116,9 @@ export function TransactionModal({
       setOccurredDate(todayDateString());
       setAccountId(defaultAccountId ?? activeAccounts[0]?.id ?? "");
       setTransferAccountId(
-        activeAccounts.find((a) => a.id !== (defaultAccountId ?? activeAccounts[0]?.id))
-          ?.id ?? "",
+        activeAccounts.find(
+          (a) => a.id !== (defaultAccountId ?? activeAccounts[0]?.id),
+        )?.id ?? "",
       );
       setCategoryId("");
       setEnvelopeId("");
@@ -137,7 +138,14 @@ export function TransactionModal({
         if (second) setTransferAccountId(second.id);
       }
     }
-  }, [open, isEditing, accountId, transferAccountId, activeAccounts, defaultAccountId]);
+  }, [
+    open,
+    isEditing,
+    accountId,
+    transferAccountId,
+    activeAccounts,
+    defaultAccountId,
+  ]);
 
   const filteredCategories = React.useMemo(() => {
     if (type === "transfer") return [];
@@ -439,9 +447,7 @@ export function TransactionModal({
                   required={type === "expense"}
                 >
                   <option value="">
-                    {type === "income"
-                      ? "No category"
-                      : "Select category..."}
+                    {type === "income" ? "No category" : "Select category..."}
                   </option>
                   {filteredCategories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -530,7 +536,9 @@ export function TransactionModal({
             </div>
 
             {formError && (
-              <p className="text-[12.5px] text-[var(--negative)]">{formError}</p>
+              <p className="text-[12.5px] text-[var(--negative)]">
+                {formError}
+              </p>
             )}
           </DialogBody>
 

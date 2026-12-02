@@ -73,9 +73,7 @@ export async function moveBetweenEnvelopes(
   input: MoveBetweenEnvelopesInput,
 ) {
   if (input.fromEnvelopeId === input.toEnvelopeId) {
-    throw new ValidationError(
-      "Source and target envelopes must be different",
-    );
+    throw new ValidationError("Source and target envelopes must be different");
   }
   const period = normalizePeriod(input.period);
 

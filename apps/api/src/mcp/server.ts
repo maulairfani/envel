@@ -138,7 +138,9 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
       period: z
         .string()
         .optional()
-        .describe("Month period in YYYY-MM or YYYY-MM-01 format. Defaults to current month."),
+        .describe(
+          "Month period in YYYY-MM or YYYY-MM-01 format. Defaults to current month.",
+        ),
     },
     async ({ period }) =>
       runTool(db, userId, (tx) =>
@@ -246,8 +248,7 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
     {
       id: uuidSchema,
     },
-    async ({ id }) =>
-      runTool(db, userId, (tx) => deleteTransaction(tx, id)),
+    async ({ id }) => runTool(db, userId, (tx) => deleteTransaction(tx, id)),
   );
 
   // 9. assign_to_envelope

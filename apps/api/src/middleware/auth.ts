@@ -31,7 +31,10 @@ export function requireSessionAuth(auth: Auth): MiddlewareHandler<AppEnv> {
   };
 }
 
-export function requireMcpAuth(auth: Auth, env: Env): MiddlewareHandler<AppEnv> {
+export function requireMcpAuth(
+  auth: Auth,
+  env: Env,
+): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const mcpSession = await auth.api.getMcpSession({
       headers: c.req.raw.headers,

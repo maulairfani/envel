@@ -125,11 +125,7 @@ export async function updateCategory(
   return updated!;
 }
 
-export async function archiveCategory(
-  tx: DbTx,
-  id: string,
-  archived = true,
-) {
+export async function archiveCategory(tx: DbTx, id: string, archived = true) {
   await getCategoryById(tx, id);
   const [updated] = await tx
     .update(categories)

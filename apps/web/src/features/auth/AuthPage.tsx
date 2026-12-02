@@ -57,9 +57,7 @@ export function AuthPage({ mode }: AuthPageProps) {
         await navigate({ to: redirectTarget as "/" });
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Authentication failed",
-      );
+      setErrorMsg(err instanceof Error ? err.message : "Authentication failed");
     } finally {
       setSubmitting(false);
     }

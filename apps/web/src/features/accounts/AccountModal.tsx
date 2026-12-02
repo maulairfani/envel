@@ -1,7 +1,11 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { AccountBalanceDto, AccountDto, AccountType } from "@envel/contracts";
+import type {
+  AccountBalanceDto,
+  AccountDto,
+  AccountType,
+} from "@envel/contracts";
 import {
   Dialog,
   DialogContent,
@@ -84,7 +88,9 @@ export function AccountModal({
       if (openingBalanceRaw.trim() !== "") {
         const parsed = parseAmountInput(openingBalanceRaw);
         if (parsed === null || parsed < 0) {
-          throw new Error("Opening balance must be a valid non-negative integer");
+          throw new Error(
+            "Opening balance must be a valid non-negative integer",
+          );
         }
         if (parsed > 0) {
           openingBalance = parsed;
@@ -217,7 +223,9 @@ export function AccountModal({
               />
             </div>
 
-            <div className={isEditing ? "space-y-1.5" : "grid grid-cols-2 gap-3"}>
+            <div
+              className={isEditing ? "space-y-1.5" : "grid grid-cols-2 gap-3"}
+            >
               <div className="space-y-1.5">
                 <Label htmlFor="account-type">Type</Label>
                 <Select
@@ -248,7 +256,9 @@ export function AccountModal({
 
             {!isEditing && openingBalanceRaw.trim() !== "" && (
               <div className="space-y-1.5">
-                <Label htmlFor="account-opening-date">Opening balance date</Label>
+                <Label htmlFor="account-opening-date">
+                  Opening balance date
+                </Label>
                 <Input
                   id="account-opening-date"
                   type="date"
@@ -278,7 +288,9 @@ export function AccountModal({
                     onClick={() => archiveMutation.mutate()}
                     disabled={isPending}
                   >
-                    {archiveMutation.isPending ? "Archiving..." : "Confirm archive"}
+                    {archiveMutation.isPending
+                      ? "Archiving..."
+                      : "Confirm archive"}
                   </Button>
                   <Button
                     type="button"

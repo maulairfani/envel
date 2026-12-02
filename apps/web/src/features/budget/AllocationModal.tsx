@@ -20,7 +20,11 @@ import { CurrencyInput, Input, Label } from "../../components/ui/Input";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Select } from "../../components/ui/Select";
 import { apiFetch, ApiError } from "../../lib/api";
-import { formatIDR, formatMonthLabel, parseAmountInput } from "../../lib/format";
+import {
+  formatIDR,
+  formatMonthLabel,
+  parseAmountInput,
+} from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 
 export type AllocationMode = "assign" | "move" | "withdraw";
@@ -94,10 +98,11 @@ export function AllocationModal({
     }
   }, [open, initialMode, initialEnvelopeId, initialAmount, activeEnvs]);
 
-  const contextEnv: MonthlyEnvelopeSummaryDto | undefined = React.useMemo(() => {
-    const id = mode === "withdraw" ? fromId : toId;
-    return activeEnvs.find((e) => e.id === id);
-  }, [activeEnvs, mode, fromId, toId]);
+  const contextEnv: MonthlyEnvelopeSummaryDto | undefined =
+    React.useMemo(() => {
+      const id = mode === "withdraw" ? fromId : toId;
+      return activeEnvs.find((e) => e.id === id);
+    }, [activeEnvs, mode, fromId, toId]);
 
   const quickChips = React.useMemo(() => {
     const chips: { label: string; value: number }[] = [];
@@ -252,10 +257,7 @@ export function AllocationModal({
     },
     onError: (err, _vars, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(
-          queryKeys.workspace(period),
-          context.previous,
-        );
+        queryClient.setQueryData(queryKeys.workspace(period), context.previous);
       }
       const message =
         err instanceof ApiError || err instanceof Error

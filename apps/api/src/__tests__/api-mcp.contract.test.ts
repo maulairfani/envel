@@ -171,13 +171,10 @@ describe("Layer 3: REST API & Better Auth Contract", () => {
     expect(badRes.status).toBe(400);
 
     // 404 not found
-    const notFoundRes = await app.request(
-      `/api/v1/accounts/${randomUUID()}`,
-      {
-        method: "DELETE",
-        headers: { cookie },
-      },
-    );
+    const notFoundRes = await app.request(`/api/v1/accounts/${randomUUID()}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
     expect(notFoundRes.status).toBe(404);
 
     // 409 domain conflict (deleting referenced account)

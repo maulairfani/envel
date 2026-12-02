@@ -54,7 +54,9 @@ export function EnvelopeModal({
 
   const [name, setName] = React.useState("");
   const [groupId, setGroupId] = React.useState<string>("");
-  const [color, setColor] = React.useState<string>(ENVELOPE_COLORS[0] ?? "#0d7a5f");
+  const [color, setColor] = React.useState<string>(
+    ENVELOPE_COLORS[0] ?? "#0d7a5f",
+  );
   const [targetType, setTargetType] = React.useState<TargetType | "">("");
   const [targetAmountRaw, setTargetAmountRaw] = React.useState("");
   const [targetDate, setTargetDate] = React.useState("");
@@ -71,7 +73,9 @@ export function EnvelopeModal({
       setTargetAmountRaw(
         envelope.targetAmount ? String(envelope.targetAmount) : "",
       );
-      setTargetDate(envelope.targetDate ? envelope.targetDate.slice(0, 10) : "");
+      setTargetDate(
+        envelope.targetDate ? envelope.targetDate.slice(0, 10) : "",
+      );
     } else {
       setName("");
       setGroupId(activeGroups[0]?.id ?? "");
@@ -85,9 +89,7 @@ export function EnvelopeModal({
   const mutation = useMutation({
     mutationFn: async () => {
       const hasTarget = targetType !== "";
-      const parsedAmount = hasTarget
-        ? parseAmountInput(targetAmountRaw)
-        : null;
+      const parsedAmount = hasTarget ? parseAmountInput(targetAmountRaw) : null;
 
       if (hasTarget && (!parsedAmount || parsedAmount <= 0)) {
         throw new Error("Target amount must be a positive number");
@@ -131,7 +133,9 @@ export function EnvelopeModal({
     },
     onSuccess: async () => {
       toast.success(
-        isEdit ? `Envelope "${name.trim()}" updated` : `Envelope "${name.trim()}" created`,
+        isEdit
+          ? `Envelope "${name.trim()}" updated`
+          : `Envelope "${name.trim()}" created`,
       );
       await queryClient.invalidateQueries({
         queryKey: queryKeys.workspace(period),
@@ -215,7 +219,9 @@ export function EnvelopeModal({
                       className="w-6 h-6 rounded-full cursor-pointer transition-transform"
                       style={{
                         backgroundColor: swatch,
-                        outline: selected ? "2px solid var(--text-primary)" : "none",
+                        outline: selected
+                          ? "2px solid var(--text-primary)"
+                          : "none",
                         outlineOffset: "2px",
                         transform: selected ? "scale(1.08)" : "scale(1)",
                       }}
