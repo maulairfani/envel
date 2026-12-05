@@ -27,12 +27,12 @@ The script uses `DATABASE_OWNER_URL` when set; otherwise it dumps through the ru
 
 ### Configuration
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `BACKUP_DIR` | `./backups` | Output directory, relative to the current working directory |
-| `BACKUP_RETENTION_DAYS` | `14` | Delete `envel-*.dump` files older than this many days |
-| `POSTGRES_USER` | `envel_owner` | Role used when dumping through `docker compose` |
-| `POSTGRES_DB` | `envel` | Database used when dumping through `docker compose` |
+| Variable                | Default       | Purpose                                                   |
+| ----------------------- | ------------- | --------------------------------------------------------- |
+| `BACKUP_DIR`            | `./backups`   | Output directory, relative to the current working directory |
+| `BACKUP_RETENTION_DAYS` | `14`          | Delete `envel-*.dump` files older than this many days       |
+| `POSTGRES_USER`         | `envel_owner` | Role used when dumping through `docker compose`           |
+| `POSTGRES_DB`           | `envel`       | Database used when dumping through `docker compose`       |
 
 Example:
 
