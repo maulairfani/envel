@@ -116,17 +116,20 @@ sudo systemctl enable --now envel-backup.timer
 Verify backup integrity every quarter by restoring into a throwaway database and running the ZBB invariant CLI verifier.
 
 1. **Create a throwaway database:**
+
    ```sh
    docker compose exec -T postgres createdb -U envel_owner envel_restore_drill
    ```
 
 2. **Bootstrap `envel_app` role and privileges:**
+
    ```sh
    docker compose exec -T postgres psql -U envel_owner -d envel_restore_drill \
      < packages/db/docker/init-roles.sql
    ```
 
 3. **Restore the latest dump:**
+
    ```sh
    LATEST_DUMP="$(ls -t /var/backups/envel/envel-*.dump | head -n 1)"
    docker compose exec -T postgres pg_restore \
@@ -135,14 +138,17 @@ Verify backup integrity every quarter by restoring into a throwaway database and
    ```
 
 4. **Run the ZBB invariant verifier against the restored database:**
+
    ```sh
    DATABASE_OWNER_URL="postgresql://envel_owner:envel_owner_dev_password@localhost:5432/envel_restore_drill" \
    DATABASE_URL="postgresql://envel_app:envel_app_dev_password@localhost:5432/envel_restore_drill" \
    pnpm --filter @envel/core verify:invariants
    ```
+
    Confirm exit code `0` and `isBalanced: true` for every user.
 
 5. **Clean up the throwaway database:**
+
    ```sh
    docker compose exec -T postgres dropdb -U envel_owner envel_restore_drill
    ```

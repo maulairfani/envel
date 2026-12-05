@@ -14,13 +14,18 @@ services:
       - envel_pg_data:/var/lib/postgresql
       - ./packages/db/docker/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U envel_owner -d envel"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U envel_owner -d envel && psql -U envel_owner -d envel -tAc 'SELECT 1' >/dev/null",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 5s
 
   migrate:
+    image: envel-api:latest
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -29,10 +34,11 @@ services:
         condition: service_healthy
     environment:
       DATABASE_OWNER_URL: postgresql://envel_owner:${POSTGRES_PASSWORD:-envel_owner_dev_password}@postgres:5432/envel
-    command: ["pnpm", "db:migrate"]
+    command: ["node", "packages/db/dist/migrate.js"]
     restart: "no"
 
   api:
+    image: envel-api:latest
     build:
       context: .
       dockerfile: apps/api/Dockerfile
