@@ -9,6 +9,7 @@
     "dev:api": "pnpm --filter @envel/api dev",
     "dev:web": "pnpm --filter @envel/web dev",
     "build:web": "pnpm --filter @envel/web build",
+    "build:api": "pnpm --filter @envel/api... build",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",

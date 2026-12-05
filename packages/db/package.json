@@ -6,18 +6,22 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "default": "./src/index.ts"
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
     },
     "./schema": {
       "types": "./src/schema/index.ts",
-      "default": "./src/schema/index.ts"
+      "development": "./src/schema/index.ts",
+      "default": "./dist/schema/index.js"
     },
     "./test-bootstrap": {
       "types": "./src/test-bootstrap.ts",
-      "default": "./src/test-bootstrap.ts"
+      "development": "./src/test-bootstrap.ts",
+      "default": "./dist/test-bootstrap.js"
     }
   },
   "scripts": {
+    "build": "tsc",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
