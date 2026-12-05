@@ -1,0 +1,13 @@
+HANDOFF
+project: envel
+branch: 20230366171_EYGS/29-custom-budget-cycle
+sha: 7eed79718f745f6f4e3bac4238146568f8661874
+files: packages/db/src/schema/domain.ts, packages/db/drizzle/0001_user_settings.sql, packages/db/drizzle/meta/_journal.json, packages/contracts/src/{schemas,dtos}.ts, packages/core/src/period.ts, packages/core/src/services/{settings,budget-query}.service.ts, packages/core/src/index.ts, apps/api/src/routes/v1/{settings,workspace,index}.ts, apps/api/src/mcp/server.ts, apps/web/src/lib/{format.ts,format.unit.test.ts,query-keys.ts}, apps/web/src/app/router.tsx, apps/web/src/features/budget/{BudgetPage,SummaryStrip,AllocationModal}.tsx, apps/web/src/features/budget/budget.css, apps/web/src/features/settings/SettingsPage.tsx, tests (period.unit, ledger-rls.integration, api-mcp.contract)
+TEST:
+- pnpm check (passes; 2 pre-existing unused-variable warnings in ledger-rls.integration.test.ts)
+- pnpm typecheck (all 5 projects)
+- pnpm test:unit (3 files, 39 tests)
+- pnpm build:web (production build succeeds)
+- pnpm test:integration with local Postgres (2 files, 10 tests)
+- UI: Settings > Preferences > Budget cycle start previews/saves 1-31; Budget page shows "26 Nov – 25 Dec" under the December 2026 label when monthStartDay=26; previous/next navigation and default period follow the configured start day.
+RISK: migration 0001_user_settings creates user_settings with RLS and grants to envel_app; existing users default to monthStartDay=1 so behavior is unchanged until they opt in. Verify migration applies cleanly on a fresh database and that the running API image is rebuilt before exercising /api/v1/settings.
