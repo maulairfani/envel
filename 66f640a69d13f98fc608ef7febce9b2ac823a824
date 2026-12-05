@@ -1,0 +1,13 @@
+HANDOFF
+project: envel
+branch: 20230366171_EYGS/30-daily-local-backup
+sha: 66f640a69d13f98fc608ef7febce9b2ac823a824
+files: scripts/backup.sh, Makefile, docs/runbooks/backup-restore.md
+TEST:
+- `make backup` with the Docker Postgres service up; confirm one `backup ok: ... (N bytes)` line and a non-empty `backups/envel-*.dump`
+- `BACKUP_DIR=/tmp/... BACKUP_RETENTION_DAYS=14 make backup`; place a 30-day-old `envel-*.dump` first and confirm it is pruned
+- Failure path: `POSTGRES_DB=does_not_exist make backup` must exit non-zero and leave no `.tmp` file
+- `DATABASE_OWNER_URL=... make backup` from a host with `pg_dump` installed
+- Restore drill in the runbook: create target DB, run init-roles.sql, pg_restore --no-owner --no-acl, then `pnpm --filter @envel/core verify:invariants` exits 0 with isBalanced true
+- `pnpm check` (Biome)
+RISK: Could not run `make` (not installed in this VM) or `pnpm check` (node_modules absent; installs are out of scope). The script was exercised directly against the running `envel` Compose project; this worktree's Compose project name differs, so the test used `COMPOSE_PROJECT_NAME=envel`. Cron requires `make`, `docker` and `pg_dump` on PATH, and `/var/log/envel-backup.log` must be writable by the cron user.
