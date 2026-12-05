@@ -20,6 +20,7 @@ import type {
   EnvelopeDto,
   EnvelopeGroupDto,
   TransactionListDto,
+  UserSettingsDto,
   WorkspaceSnapshotDto,
 } from "@envel/contracts";
 import { Badge } from "../../components/ui/Badge";
@@ -32,8 +33,10 @@ import { apiFetch, ApiError } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import {
   currentMonthPeriod,
+  formatCycleRange,
   formatIDR,
   formatMonthLabel,
+  getPeriodDateRange,
 } from "../../lib/format";
 import { usePreferences, type ThemePreference } from "../../lib/preferences";
 import { queryKeys } from "../../lib/query-keys";
@@ -165,7 +168,50 @@ function SettingsGroup({
 
 function GeneralTab({ defaultCurrency }: { defaultCurrency?: string }) {
   const { theme, setTheme, privacyMode, setPrivacyMode } = usePreferences();
+  const queryClient = useQueryClient();
   const [currency, setCurrency] = React.useState(defaultCurrency ?? "IDR");
+  const [monthStartDay, setMonthStartDay] = React.useState<number | null>(null);
+
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: () => apiFetch<UserSettingsDto>("/settings"),
+  });
+
+  React.useEffect(() => {
+    if (settingsQuery.data) {
+      setMonthStartDay(settingsQuery.data.monthStartDay);
+    }
+  }, [settingsQuery.data]);
+
+  const updateSettingsMutation = useMutation({
+    mutationFn: (nextMonthStartDay: number) =>
+      apiFetch<UserSettingsDto>("/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ monthStartDay: nextMonthStartDay }),
+      }),
+    onSuccess: async (data) => {
+      setMonthStartDay(data.monthStartDay);
+      queryClient.setQueryData(queryKeys.settings, data);
+      await queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      toast.success("Budget cycle updated");
+    },
+    onError: (err) => {
+      setMonthStartDay(settingsQuery.data?.monthStartDay ?? 1);
+      toast.error(
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : "Failed to update budget cycle",
+      );
+    },
+  });
+
+  const effectiveMonthStartDay =
+    monthStartDay ?? settingsQuery.data?.monthStartDay ?? 1;
+  const previewPeriod = currentMonthPeriod(new Date(), effectiveMonthStartDay);
+  const previewRange = getPeriodDateRange(
+    previewPeriod,
+    effectiveMonthStartDay,
+  );
 
   return (
     <SettingsGroup
@@ -195,6 +241,44 @@ function GeneralTab({ defaultCurrency }: { defaultCurrency?: string }) {
             className="w-[140px]"
           >
             <option value="IDR">IDR (Rp)</option>
+          </Select>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+          <div>
+            <div className="text-[13px] font-medium text-[var(--text-primary)]">
+              Budget cycle start
+            </div>
+            <div className="text-[12px] text-[var(--text-muted)]">
+              Payday-aligned cycle · Current preview:{" "}
+              <span className="font-medium text-[var(--text-primary)]">
+                {formatCycleRange(
+                  previewRange.periodStart,
+                  previewRange.periodEnd,
+                )}
+              </span>{" "}
+              ({formatMonthLabel(previewPeriod)}). Days beyond a month&apos;s
+              length use its last day.
+            </div>
+          </div>
+          <Select
+            aria-label="Budget cycle start day"
+            value={String(effectiveMonthStartDay)}
+            onChange={(e) => {
+              const nextMonthStartDay = Number(e.target.value);
+              setMonthStartDay(nextMonthStartDay);
+              updateSettingsMutation.mutate(nextMonthStartDay);
+            }}
+            disabled={
+              settingsQuery.isLoading || updateSettingsMutation.isPending
+            }
+            className="w-[140px]"
+          >
+            {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => (
+              <option key={day} value={day}>
+                Day {day}
+              </option>
+            ))}
           </Select>
         </div>
 

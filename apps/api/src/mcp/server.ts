@@ -24,6 +24,7 @@ import {
   deleteTransaction,
   getCategorySpending,
   getCategoryEnvelopeMatrix,
+  getUserSettings,
   getWorkspace,
   listAccounts,
   listAllocations,
@@ -42,6 +43,7 @@ import {
   recordIncomeSchema,
   recordTransfer,
   recordTransferSchema,
+  resolveCurrentPeriod,
   updateAccount,
   updateAccountSchema,
   updateCategory,
@@ -52,19 +54,14 @@ import {
   updateEnvelopeSchema,
   updateTransaction,
   updateTransactionSchema,
+  updateUserSettings,
+  updateUserSettingsSchema,
   uuidSchema,
   withdrawToRta,
   withdrawToRtaSchema,
   dateStringSchema,
 } from "@envel/core";
 import { withUserContext, type Db, type DbTx } from "@envel/db";
-
-function currentMonthPeriod(): string {
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}-01`;
-}
 
 async function runTool<T>(
   db: Db,
@@ -133,22 +130,25 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
   // 1. get_workspace
   server.tool(
     "get_workspace",
-    "Get the full zero-based budget workspace snapshot for a month (accounts, Ready to Assign, envelopes with rollover/assigned/spent/available, and ZBB invariant).",
+    "Get the full zero-based budget workspace snapshot for a cycle (accounts, Ready to Assign, envelopes with rollover/assigned/spent/available, custom cycle date range, and ZBB invariant).",
     {
       period: z
         .string()
         .optional()
         .describe(
-          "Month period in YYYY-MM or YYYY-MM-01 format. Defaults to current month.",
+          "Cycle period in YYYY-MM or YYYY-MM-01 format. Defaults to the user's current cycle.",
         ),
     },
     async ({ period }) =>
-      runTool(db, userId, (tx) =>
-        getWorkspace(
-          tx,
-          period ? normalizePeriod(period) : currentMonthPeriod(),
-        ),
-      ),
+      runTool(db, userId, async (tx) => {
+        const settings = await getUserSettings(tx);
+        const resolvedPeriod = period
+          ? normalizePeriod(period)
+          : resolveCurrentPeriod(settings.monthStartDay);
+        return getWorkspace(tx, resolvedPeriod, {
+          monthStartDay: settings.monthStartDay,
+        });
+      }),
   );
 
   // 2. get_category_analytics
@@ -444,6 +444,35 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
             return deleteEnvelope(tx, uuidSchema.parse(id));
         }
       }),
+  );
+
+  // 17. get_settings
+  server.tool(
+    "get_settings",
+    "Get the user's budget preferences, including the custom cycle start day (monthStartDay).",
+    {},
+    async () => runTool(db, userId, (tx) => getUserSettings(tx)),
+  );
+
+  // 18. update_settings
+  server.tool(
+    "update_settings",
+    "Update the user's budget preferences. monthStartDay (1-31) aligns the budget cycle with a payday; the cycle is labeled by its end month.",
+    {
+      monthStartDay: z
+        .number()
+        .int()
+        .min(1)
+        .max(31)
+        .describe("Cycle start day of month (1-31, clamped to short months)"),
+    },
+    async ({ monthStartDay }) =>
+      runTool(db, userId, (tx) =>
+        updateUserSettings(
+          tx,
+          updateUserSettingsSchema.parse({ monthStartDay }),
+        ),
+      ),
   );
 
   return server;

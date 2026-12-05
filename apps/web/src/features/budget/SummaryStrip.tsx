@@ -4,6 +4,7 @@ import { formatIDR, formatMonthLabel } from "../../lib/format";
 
 export interface SummaryStripProps {
   period: string;
+  cycleRange?: string;
   readyToAssign: number;
   activeEnvelopes: MonthlyEnvelopeSummaryDto[];
   onAssignFunds: () => void;
@@ -11,6 +12,7 @@ export interface SummaryStripProps {
 
 export function SummaryStrip({
   period,
+  cycleRange,
   readyToAssign,
   activeEnvelopes,
   onAssignFunds,
@@ -60,6 +62,9 @@ export function SummaryStrip({
       <div className="summary-cell">
         <div className="summary-label">
           <span>Assigned in {formatMonthLabel(period)}</span>
+          {cycleRange && (
+            <span className="summary-cycle-range">{cycleRange}</span>
+          )}
         </div>
         <div className="summary-value amount">{formatIDR(totalAssigned)}</div>
         <div className="summary-foot">

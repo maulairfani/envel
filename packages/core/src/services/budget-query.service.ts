@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { DbTx } from "@envel/db";
 import type { WorkspaceSnapshotDto } from "@envel/contracts";
+import { getPeriodDateRange } from "../period.js";
 import { normalizePeriod } from "../schemas.js";
 import { listEnvelopeGroups } from "./envelope.service.js";
+import { getUserSettings } from "./settings.service.js";
 
 export interface AccountBalanceRow {
   id: string;
@@ -82,10 +84,16 @@ export async function getAccountBalances(
 export async function getMonthlyEnvelopeSummary(
   tx: DbTx,
   periodInput: string,
-  options: { includeArchived?: boolean } = {},
+  options: { includeArchived?: boolean; monthStartDay?: number } = {},
 ): Promise<MonthlyEnvelopeSummaryRow[]> {
   const period = normalizePeriod(periodInput);
   const { includeArchived = false } = options;
+  const monthStartDay =
+    options.monthStartDay ?? (await getUserSettings(tx)).monthStartDay;
+  const { periodStart, periodEndExclusive } = getPeriodDateRange(
+    period,
+    monthStartDay,
+  );
 
   const rows = await tx.execute<{
     id: string;
@@ -104,8 +112,9 @@ export async function getMonthlyEnvelopeSummary(
   }>(sql`
     WITH params AS (
       SELECT
-        ${period}::date AS period_start,
-        (${period}::date + INTERVAL '1 month')::date AS period_end
+        ${period}::date AS period_key,
+        ${periodStart}::date AS period_start,
+        ${periodEndExclusive}::date AS period_end
     ),
     alloc_flows AS (
       SELECT to_envelope_id AS envelope_id, period, amount AS delta
@@ -119,11 +128,11 @@ export async function getMonthlyEnvelopeSummary(
     alloc_agg AS (
       SELECT
         af.envelope_id,
-        COALESCE(SUM(af.delta) FILTER (WHERE af.period < p.period_start), 0)::BIGINT AS alloc_before,
-        COALESCE(SUM(af.delta) FILTER (WHERE af.period = p.period_start), 0)::BIGINT AS alloc_current
+        COALESCE(SUM(af.delta) FILTER (WHERE af.period < p.period_key), 0)::BIGINT AS alloc_before,
+        COALESCE(SUM(af.delta) FILTER (WHERE af.period = p.period_key), 0)::BIGINT AS alloc_current
       FROM alloc_flows af
       CROSS JOIN params p
-      WHERE af.period <= p.period_start
+      WHERE af.period <= p.period_key
       GROUP BY af.envelope_id
     ),
     spent_agg AS (
@@ -277,20 +286,30 @@ export async function getZbbInvariantAudit(
 export async function getWorkspace(
   tx: DbTx,
   periodInput: string,
+  options: { monthStartDay?: number } = {},
 ): Promise<WorkspaceSnapshotDto> {
   const period = normalizePeriod(periodInput);
+  const monthStartDay =
+    options.monthStartDay ?? (await getUserSettings(tx)).monthStartDay;
+  const { periodStart, periodEndInclusive } = getPeriodDateRange(
+    period,
+    monthStartDay,
+  );
 
   const [readyToAssign, accounts, envelopeGroups, envelopes, invariant] =
     await Promise.all([
       getReadyToAssign(tx),
       getAccountBalances(tx),
       listEnvelopeGroups(tx),
-      getMonthlyEnvelopeSummary(tx, period),
+      getMonthlyEnvelopeSummary(tx, period, { monthStartDay }),
       getZbbInvariantAudit(tx),
     ]);
 
   return {
     period,
+    monthStartDay,
+    periodStart,
+    periodEnd: periodEndInclusive,
     readyToAssign,
     accounts,
     envelopeGroups,

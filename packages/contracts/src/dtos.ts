@@ -95,8 +95,15 @@ export interface ZbbInvariantAuditDto {
   isBalanced: boolean;
 }
 
+export interface UserSettingsDto {
+  monthStartDay: number;
+}
+
 export interface WorkspaceSnapshotDto {
   period: string;
+  monthStartDay: number;
+  periodStart: string;
+  periodEnd: string;
   readyToAssign: number;
   accounts: AccountBalanceDto[];
   envelopeGroups: EnvelopeGroupDto[];

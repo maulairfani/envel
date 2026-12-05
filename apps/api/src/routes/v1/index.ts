@@ -10,6 +10,7 @@ import {
   createEnvelopeGroupRoutes,
   createEnvelopeRoutes,
 } from "./envelopes.js";
+import { createSettingsRoutes } from "./settings.js";
 import { createTransactionRoutes } from "./transactions.js";
 import { createWorkspaceRoutes } from "./workspace.js";
 
@@ -19,6 +20,7 @@ export function createV1Router(db: Db, auth: Auth) {
   v1.use("*", requireSessionAuth(auth));
 
   v1.route("/workspace", createWorkspaceRoutes(db));
+  v1.route("/settings", createSettingsRoutes(db));
   v1.route("/accounts", createAccountRoutes(db));
   v1.route("/categories", createCategoryRoutes(db));
   v1.route("/envelope-groups", createEnvelopeGroupRoutes(db));

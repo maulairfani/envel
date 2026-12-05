@@ -8,6 +8,7 @@ import {
   index,
   integer,
   pgTable,
+  smallint,
   text,
   timestamp,
   unique,
@@ -278,5 +279,27 @@ export const budgetAllocations = pgTable(
     index("idx_alloc_user_to_env")
       .on(table.userId, table.toEnvelopeId, table.period)
       .where(isNotNull(table.toEnvelopeId)),
+  ],
+);
+
+// ============================================================================
+// 7. USER SETTINGS (Per-user preferences; one row per user)
+// ============================================================================
+export const userSettings = pgTable(
+  "user_settings",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    monthStartDay: smallint("month_start_day").notNull().default(1),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "chk_user_settings_month_start_day",
+      sql`${table.monthStartDay} BETWEEN 1 AND 31`,
+    ),
   ],
 );

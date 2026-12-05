@@ -13,6 +13,7 @@ import type {
   AccountBalanceDto,
   TransactionListDto,
   TransactionType,
+  UserSettingsDto,
   WorkspaceSnapshotDto,
 } from "@envel/contracts";
 import { AppShell } from "../components/layout/AppShell";
@@ -69,6 +70,14 @@ function parseBudgetPeriod(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function useMonthStartDay(): number {
+  const { data } = useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: () => apiFetch<UserSettingsDto>("/settings"),
+  });
+  return data?.monthStartDay ?? 1;
 }
 
 const rootRoute = createRootRoute({
@@ -129,8 +138,10 @@ function AuthLayoutComponent() {
   const routerSearch = useRouterState({
     select: (s) => s.location.search as Record<string, unknown>,
   });
+  const monthStartDay = useMonthStartDay();
   const activePeriod =
-    parseBudgetPeriod(routerSearch?.period) ?? currentMonthPeriod();
+    parseBudgetPeriod(routerSearch?.period) ??
+    currentMonthPeriod(new Date(), monthStartDay);
 
   const [txModalOpen, setTxModalOpen] = React.useState(false);
   const [txDefaultAccountId, setTxDefaultAccountId] = React.useState<
@@ -222,7 +233,8 @@ const budgetRoute = createRoute({
 function BudgetRouteComponent() {
   const search = budgetRoute.useSearch();
   const navigate = useNavigate({ from: budgetRoute.fullPath });
-  const period = search.period ?? currentMonthPeriod();
+  const monthStartDay = useMonthStartDay();
+  const period = search.period ?? currentMonthPeriod(new Date(), monthStartDay);
 
   return (
     <BudgetPage

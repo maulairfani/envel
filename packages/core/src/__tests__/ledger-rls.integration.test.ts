@@ -10,6 +10,7 @@ import {
   envelopeGroups,
   envelopes,
   transactions,
+  userSettings,
   withUserContext,
   type Db,
 } from "@envel/db";
@@ -30,6 +31,8 @@ import {
   deleteTransaction,
   getCategoryEnvelopeMatrix,
   getCategorySpending,
+  getMonthlyEnvelopeSummary,
+  getUserSettings,
   getWorkspace,
   getZbbInvariantAudit,
   moveBetweenEnvelopes,
@@ -37,6 +40,7 @@ import {
   recordIncome,
   recordTransfer,
   updateTransaction,
+  updateUserSettings,
   ValidationError,
   withdrawToRta,
 } from "../index.js";
@@ -208,6 +212,16 @@ describe("Layer 2: DB CHECK constraints", () => {
           name: "BadTarget",
           targetType: "save_by_date",
           targetAmount: 100_000,
+        }),
+      ),
+    ).rejects.toThrow();
+
+    // User settings month_start_day outside 1..31
+    await expect(
+      withUserContext(db, userId, (tx) =>
+        tx.insert(userSettings).values({
+          userId,
+          monthStartDay: 32,
         }),
       ),
     ).rejects.toThrow();
@@ -438,6 +452,108 @@ describe("Layer 2: Multi-month Pure Rollover, Backdated Recalculation & 3-Axis A
           (row) => row.categoryId === catFun.id && row.envelopeId === envFun.id,
         ),
       ).toBe(true);
+    });
+  });
+});
+
+describe("Layer 2: Custom Budget Cycle (monthStartDay)", () => {
+  it("scopes rollover/spent/workspace to payday-aligned cycles and isolates settings per user", async () => {
+    const userId = await seedUser("cycle");
+    const otherUserId = await seedUser("cycleOther");
+
+    await withUserContext(db, userId, async (tx) => {
+      // Defaults to a calendar-month cycle.
+      expect(await getUserSettings(tx)).toEqual({ monthStartDay: 1 });
+
+      const settings = await updateUserSettings(tx, { monthStartDay: 26 });
+      expect(settings).toEqual({ monthStartDay: 26 });
+      expect(await getUserSettings(tx)).toEqual({ monthStartDay: 26 });
+
+      // A second user keeps the default and cannot see the first user's row.
+      await expect(
+        withUserContext(db, otherUserId, (otherTx) => getUserSettings(otherTx)),
+      ).resolves.toEqual({ monthStartDay: 1 });
+
+      await withUserContext(db, otherUserId, (otherTx) =>
+        updateUserSettings(otherTx, { monthStartDay: 5 }),
+      );
+      await withUserContext(db, otherUserId, async (otherTx) => {
+        expect(await getUserSettings(otherTx)).toEqual({ monthStartDay: 5 });
+      });
+      expect(await getUserSettings(tx)).toEqual({ monthStartDay: 26 });
+
+      const acc = await createAccount(tx, userId, {
+        name: "Payday Bank",
+        type: "bank",
+        openingBalance: 2_000_000,
+        openingBalanceDate: "2026-11-01",
+      });
+      const cat = await createCategory(tx, userId, {
+        name: "Living",
+        kind: "expense",
+      });
+      const env = await createEnvelope(tx, userId, { name: "Payday Envelope" });
+
+      // November cycle: 300k assigned, 100k spent before the Dec cycle starts.
+      await assignToEnvelope(tx, userId, {
+        period: "2026-11",
+        toEnvelopeId: env.id,
+        amount: 300_000,
+      });
+      await assignToEnvelope(tx, userId, {
+        period: "2026-12",
+        toEnvelopeId: env.id,
+        amount: 500_000,
+      });
+
+      const spend = (amount: number, occurredDate: string) =>
+        recordExpense(tx, userId, {
+          accountId: acc.id,
+          categoryId: cat.id,
+          envelopeId: env.id,
+          amount,
+          occurredDate,
+        });
+
+      await spend(100_000, "2026-11-25"); // November cycle
+      await spend(200_000, "2026-11-26"); // First day of December cycle
+      await spend(300_000, "2026-12-25"); // Last inclusive day of December cycle
+      await spend(400_000, "2026-12-26"); // First day of January cycle
+
+      const decCycle = await getMonthlyEnvelopeSummary(tx, "2026-12");
+      expect(decCycle.find((e) => e.id === env.id)).toMatchObject({
+        rollover: 200_000,
+        assigned: 500_000,
+        spent: 500_000,
+        available: 200_000,
+      });
+
+      const ws = await getWorkspace(tx, "2026-12");
+      expect(ws.monthStartDay).toBe(26);
+      expect(ws.periodStart).toBe("2026-11-26");
+      expect(ws.periodEnd).toBe("2026-12-25");
+      expect(ws.invariant.discrepancy).toBe(0);
+      expect(ws.envelopes.find((e) => e.id === env.id)?.spent).toBe(500_000);
+
+      // Explicit override allows calendar-month comparisons without changing settings.
+      const calendarWs = await getWorkspace(tx, "2026-12", {
+        monthStartDay: 1,
+      });
+      expect(calendarWs.periodStart).toBe("2026-12-01");
+      expect(calendarWs.periodEnd).toBe("2026-12-31");
+      const calendarEnv = calendarWs.envelopes.find((e) => e.id === env.id);
+      expect(calendarEnv).toMatchObject({
+        rollover: 0,
+        assigned: 500_000,
+        spent: 700_000,
+        available: -200_000,
+      });
+
+      const invariant = await getZbbInvariantAudit(tx);
+      expect(invariant.isBalanced).toBe(true);
+      expect(invariant.discrepancy).toBe(0);
+      expect(invariant.totalRta).toBe(1_200_000);
+      expect(invariant.totalEnvelopes).toBe(-200_000);
     });
   });
 });
