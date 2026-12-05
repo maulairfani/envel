@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { resolveCurrentPeriod } from "@envel/core";
 import { createDb, type Db } from "@envel/db";
 import { getTestDatabaseUrl } from "@envel/db/test-bootstrap";
 import { createApp } from "../app.js";
@@ -183,6 +184,65 @@ describe("Layer 3: REST API & Better Auth Contract", () => {
       headers: { cookie },
     });
     expect(conflictRes.status).toBe(409);
+
+    // Settings default to a calendar-month cycle
+    const settingsRes = await app.request("/api/v1/settings", {
+      headers: { cookie },
+    });
+    expect(settingsRes.status).toBe(200);
+    const { data: initialSettings } = (await settingsRes.json()) as {
+      data: { monthStartDay: number };
+    };
+    expect(initialSettings.monthStartDay).toBe(1);
+
+    // Update the cycle start day
+    const patchSettingsRes = await app.request("/api/v1/settings", {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ monthStartDay: 26 }),
+    });
+    expect(patchSettingsRes.status).toBe(200);
+    const { data: updatedSettings } = (await patchSettingsRes.json()) as {
+      data: { monthStartDay: number };
+    };
+    expect(updatedSettings.monthStartDay).toBe(26);
+
+    // Out-of-range values are rejected
+    const badSettingsRes = await app.request("/api/v1/settings", {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ monthStartDay: 32 }),
+    });
+    expect(badSettingsRes.status).toBe(400);
+
+    // Workspace exposes the custom cycle date range
+    const cycleWsRes = await app.request("/api/v1/workspace?period=2026-11", {
+      headers: { cookie },
+    });
+    expect(cycleWsRes.status).toBe(200);
+    const { data: cycleWs } = (await cycleWsRes.json()) as {
+      data: {
+        period: string;
+        monthStartDay: number;
+        periodStart: string;
+        periodEnd: string;
+      };
+    };
+    expect(cycleWs.period).toBe("2026-11-01");
+    expect(cycleWs.monthStartDay).toBe(26);
+    expect(cycleWs.periodStart).toBe("2026-10-26");
+    expect(cycleWs.periodEnd).toBe("2026-11-25");
+
+    // Omitting `period` resolves the user's current cycle
+    const defaultWsRes = await app.request("/api/v1/workspace", {
+      headers: { cookie },
+    });
+    expect(defaultWsRes.status).toBe(200);
+    const { data: defaultWs } = (await defaultWsRes.json()) as {
+      data: { period: string; monthStartDay: number };
+    };
+    expect(defaultWs.monthStartDay).toBe(26);
+    expect(defaultWs.period).toBe(`${resolveCurrentPeriod(26)}-01`);
   });
 });
 
@@ -316,7 +376,24 @@ describe("Layer 3: MCP Contract & InMemoryTransport", () => {
         }),
       );
 
+      const updatedSettings = parseToolJson<{ monthStartDay: number }>(
+        await client.callTool({
+          name: "update_settings",
+          arguments: { monthStartDay: 26 },
+        }),
+      );
+      expect(updatedSettings.monthStartDay).toBe(26);
+
+      expect(
+        parseToolJson<{ monthStartDay: number }>(
+          await client.callTool({ name: "get_settings", arguments: {} }),
+        ),
+      ).toEqual({ monthStartDay: 26 });
+
       const ws = parseToolJson<{
+        periodStart: string;
+        periodEnd: string;
+        monthStartDay: number;
         readyToAssign: number;
         envelopes: Array<{ id: string; available: number }>;
         invariant: { discrepancy: number };
@@ -327,6 +404,9 @@ describe("Layer 3: MCP Contract & InMemoryTransport", () => {
         }),
       );
 
+      expect(ws.monthStartDay).toBe(26);
+      expect(ws.periodStart).toBe("2026-09-26");
+      expect(ws.periodEnd).toBe("2026-10-25");
       expect(ws.readyToAssign).toBe(300_000);
       expect(ws.envelopes.find((e) => e.id === env.id)?.available).toBe(
         125_000,

@@ -15,7 +15,11 @@ import { toast } from "sonner";
 import { Button } from "../../components/ui/Button";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { apiFetch, ApiError } from "../../lib/api";
-import { formatMonthLabel, shiftMonthPeriod } from "../../lib/format";
+import {
+  formatCycleRange,
+  formatMonthLabel,
+  shiftMonthPeriod,
+} from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { AllocationModal, type AllocationMode } from "./AllocationModal";
 import { Archive409Modal } from "./Archive409Modal";
@@ -117,6 +121,10 @@ export function BudgetPage({ period, onPeriodChange }: BudgetPageProps) {
     () => activeEnvs.reduce((s, e) => s + e.available, 0),
     [activeEnvs],
   );
+  const cycleRange =
+    ws && ws.monthStartDay > 1
+      ? formatCycleRange(ws.periodStart, ws.periodEnd)
+      : undefined;
 
   return (
     <div>
@@ -134,7 +142,12 @@ export function BudgetPage({ period, onPeriodChange }: BudgetPageProps) {
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="month-label">{formatMonthLabel(period)}</div>
+            <div className="month-label-group">
+              <div className="month-label">{formatMonthLabel(period)}</div>
+              {cycleRange && (
+                <div className="month-cycle-range">{cycleRange}</div>
+              )}
+            </div>
             <button
               type="button"
               className="month-btn"
@@ -235,6 +248,7 @@ export function BudgetPage({ period, onPeriodChange }: BudgetPageProps) {
         <>
           <SummaryStrip
             period={period}
+            cycleRange={cycleRange}
             readyToAssign={ws.readyToAssign}
             activeEnvelopes={activeEnvs}
             onAssignFunds={() =>
@@ -256,6 +270,7 @@ export function BudgetPage({ period, onPeriodChange }: BudgetPageProps) {
             open={allocModalOpen}
             onOpenChange={setAllocModalOpen}
             period={period}
+            cycleRange={cycleRange}
             workspace={ws}
             initialMode={allocMode}
             initialEnvelopeId={allocEnvId}

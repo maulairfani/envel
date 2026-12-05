@@ -28,6 +28,17 @@ export const periodSchema = z
   .transform((val) => (val.length === 7 ? `${val}-01` : val));
 
 // ============================================================================
+// User Settings
+// ============================================================================
+export const monthStartDaySchema = z.number().int().min(1).max(31);
+
+export const updateUserSettingsSchema = z.object({
+  monthStartDay: monthStartDaySchema,
+});
+
+export type UpdateUserSettingsInput = z.infer<typeof updateUserSettingsSchema>;
+
+// ============================================================================
 // Accounts
 // ============================================================================
 export const accountTypeSchema = z.enum(["cash", "bank", "ewallet"]);

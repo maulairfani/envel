@@ -33,6 +33,7 @@ export interface AllocationModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   period: string;
+  cycleRange?: string;
   workspace: WorkspaceSnapshotDto;
   initialMode?: AllocationMode;
   initialEnvelopeId?: string;
@@ -43,6 +44,7 @@ export function AllocationModal({
   open,
   onOpenChange,
   period,
+  cycleRange,
   workspace,
   initialMode = "assign",
   initialEnvelopeId = "",
@@ -287,7 +289,9 @@ export function AllocationModal({
       <DialogContent size="md">
         <DialogHeader
           title="Allocate funds"
-          description={`Move or assign money in ${formatMonthLabel(period)}`}
+          description={`Move or assign money in ${formatMonthLabel(period)}${
+            cycleRange ? ` (${cycleRange})` : ""
+          }`}
         />
         <form onSubmit={handleSubmit}>
           <DialogBody>
@@ -307,7 +311,8 @@ export function AllocationModal({
             <div className="budget-well flex items-center justify-between text-[12.5px]">
               <div className="flex flex-col gap-0.5">
                 <span className="text-secondary">
-                  {formatMonthLabel(period)} · Ready to Assign
+                  {formatMonthLabel(period)}
+                  {cycleRange ? ` (${cycleRange})` : ""} · Ready to Assign
                 </span>
                 {contextEnv && (
                   <span className="text-muted text-[11.5px]">
