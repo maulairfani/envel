@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install up down logs db-up migrate dev dev-web build-web lint format check typecheck test test-unit test-integration reset-db
+.PHONY: help install up down logs db-up migrate dev dev-web build-web lint format check typecheck test test-unit test-integration reset-db backup
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -55,3 +55,6 @@ test-integration: ## Run integration tests
 
 reset-db: ## Destroy database volume and restart fresh PostgreSQL
 	docker compose down -v && docker compose up -d postgres
+
+backup: ## Dump PostgreSQL to ./backups (env: BACKUP_DIR, BACKUP_RETENTION_DAYS)
+	./scripts/backup.sh

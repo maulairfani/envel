@@ -1,127 +1,83 @@
 # PostgreSQL Backup & Restore Runbook
 
-This runbook covers automated backups, encryption, off-host sync, quarterly restore drills, and pre-migration safety checks for Envel's PostgreSQL 19 deployment (`docker-compose.yml`).
+Lightweight local backups for Envel's PostgreSQL 19 deployment (`docker-compose.yml`). Backups are `pg_dump --format=custom` dumps written to disk with automatic retention pruning; no extra containers or long-running services are required.
 
 ## Architecture Reference
 
 - **Container:** `envel-postgres` (`postgres:19-alpine`)
-- **Persistent Volume:** `envel_pg_data` mounted at `/var/lib/postgresql`
 - **Database:** `envel`
 - **Roles:**
   - `envel_owner` — Schema owner used for migrations and backups (`DATABASE_OWNER_URL`)
   - `envel_app` — Non-superuser runtime role (`NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOBYPASSRLS`) used by the API and invariant verifier (`DATABASE_URL`), bootstrapped via `packages/db/docker/init-roles.sql`
 
----
-
-## 1. Automated Daily Backups
-
-Use `pg_dump --format=custom` (`-Fc`) so backups are compressed, support selective/parallel restore with `pg_restore`, and preserve schema + data atomically.
-
-### Via Docker Compose
+## 1. Run a Backup
 
 ```sh
-BACKUP_DIR="/var/backups/envel"
-TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$BACKUP_DIR"
-
-docker compose exec -T postgres \
-  pg_dump -U envel_owner -d envel --format=custom --no-owner --no-acl \
-  > "${BACKUP_DIR}/envel-${TIMESTAMP}.dump"
+make backup
 ```
 
-### Direct via `DATABASE_OWNER_URL`
+This runs `scripts/backup.sh`, which:
+
+1. Dumps the database with `pg_dump --format=custom --no-owner --no-acl`.
+2. Writes to a temporary file and atomically renames it to `envel-<UTC timestamp>.dump`.
+3. Fails if the dump is empty or the dump command fails.
+4. Deletes `envel-*.dump` files older than the retention window.
+
+The script uses `DATABASE_OWNER_URL` when set; otherwise it dumps through the running `postgres` service with `docker compose exec -T`.
+
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BACKUP_DIR` | `./backups` | Output directory, relative to the current working directory |
+| `BACKUP_RETENTION_DAYS` | `14` | Delete `envel-*.dump` files older than this many days |
+| `POSTGRES_USER` | `envel_owner` | Role used when dumping through `docker compose` |
+| `POSTGRES_DB` | `envel` | Database used when dumping through `docker compose` |
+
+Example:
 
 ```sh
-BACKUP_DIR="/var/backups/envel"
-TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$BACKUP_DIR"
-
-pg_dump "$DATABASE_OWNER_URL" --format=custom --no-owner --no-acl \
-  --file="${BACKUP_DIR}/envel-${TIMESTAMP}.dump"
+BACKUP_DIR=/var/backups/envel BACKUP_RETENTION_DAYS=30 make backup
 ```
 
-### Optional Encryption (`age` or `gpg`) & Off-Host Sync
+Each run logs a single line with the dump filename and size, for example:
 
-Encrypt backups before syncing off-host:
-
-```sh
-# Using age (recommended)
-age -r "$AGE_PUBLIC_KEY" -o "${BACKUP_DIR}/envel-${TIMESTAMP}.dump.age" "${BACKUP_DIR}/envel-${TIMESTAMP}.dump"
-rm -f "${BACKUP_DIR}/envel-${TIMESTAMP}.dump"
-
-# Or using gpg (symmetric or recipient key)
-gpg --batch --yes --encrypt --recipient "$GPG_RECIPIENT" \
-  --output "${BACKUP_DIR}/envel-${TIMESTAMP}.dump.gpg" \
-  "${BACKUP_DIR}/envel-${TIMESTAMP}.dump"
-rm -f "${BACKUP_DIR}/envel-${TIMESTAMP}.dump"
+```text
+backup ok: ./backups/envel-20261205T030000Z.dump (184320 bytes)
 ```
 
-Sync encrypted dumps to off-host object storage or a remote backup host (e.g. `rclone copy`, `aws s3 cp`, or `rsync`), and retain local backups for at least 7–14 days.
+`backups/` and `*.dump` are already ignored by `.gitignore`.
 
----
+## 2. Schedule Daily Backups (03:00 AM)
 
-## 2. Scheduling (Cron / Systemd Timer)
-
-### Cron Example (`/etc/cron.d/envel-backup`)
-
-Run daily at 02:15 UTC:
+Add one host cron line (for example via `crontab -e` or `/etc/cron.d/envel-backup`):
 
 ```cron
-SHELL=/bin/bash
+0 3 * * * cd /path/to/envel && make backup >> /var/log/envel-backup.log 2>&1
+```
+
+Cron runs with a minimal `PATH`; if `make`, `docker`, or `pg_dump` are not found, set an explicit `PATH` at the top of the crontab or use `/etc/cron.d/envel-backup`:
+
+```cron
+SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-15 2 * * * root cd /opt/envel && docker compose exec -T postgres pg_dump -U envel_owner -d envel --format=custom --no-owner --no-acl > /var/backups/envel/envel-$(date -u +\%Y\%m\%dT\%H\%M\%SZ).dump 2>> /var/log/envel-backup.log
+0 3 * * * root cd /path/to/envel && make backup >> /var/log/envel-backup.log 2>&1
 ```
 
-### Systemd Timer Example
+Prefer off-host copies of the dumps if the data matters beyond the local disk.
 
-`/etc/systemd/system/envel-backup.service`:
+## 3. Restore
 
-```ini
-[Unit]
-Description=Envel PostgreSQL Daily Backup
-After=docker.service
+Restore into a throwaway database first (drill or verification), then swap it in when satisfied.
 
-[Service]
-Type=oneshot
-WorkingDirectory=/opt/envel
-ExecStart=/bin/bash -c 'mkdir -p /var/backups/envel && docker compose exec -T postgres pg_dump -U envel_owner -d envel --format=custom --no-owner --no-acl > /var/backups/envel/envel-$(date -u +%%Y%%m%%dT%%H%%M%%SZ).dump'
-```
-
-`/etc/systemd/system/envel-backup.timer`:
-
-```ini
-[Unit]
-Description=Run Envel PostgreSQL Backup Daily
-
-[Timer]
-OnCalendar=*-*-* 02:15:00 UTC
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-
-Enable with:
-
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now envel-backup.timer
-```
-
----
-
-## 3. Quarterly 5-Minute Restore Drill
-
-Verify backup integrity every quarter by restoring into a throwaway database and running the ZBB invariant CLI verifier.
-
-1. **Create a throwaway database:**
+1. **Create the target database:**
 
    ```sh
    docker compose exec -T postgres createdb -U envel_owner envel_restore_drill
    ```
 
-2. **Bootstrap `envel_app` role and privileges:**
+2. **Bootstrap the `envel_app` role and privileges:**
 
    ```sh
    docker compose exec -T postgres psql -U envel_owner -d envel_restore_drill \
@@ -131,13 +87,21 @@ Verify backup integrity every quarter by restoring into a throwaway database and
 3. **Restore the latest dump:**
 
    ```sh
-   LATEST_DUMP="$(ls -t /var/backups/envel/envel-*.dump | head -n 1)"
+   LATEST_DUMP="$(ls -t ./backups/envel-*.dump | head -n 1)"
    docker compose exec -T postgres pg_restore \
      -U envel_owner -d envel_restore_drill --no-owner --no-acl \
      < "$LATEST_DUMP"
    ```
 
-4. **Run the ZBB invariant verifier against the restored database:**
+   Or restore a specific file:
+
+   ```sh
+   docker compose exec -T postgres pg_restore \
+     -U envel_owner -d envel_restore_drill --no-owner --no-acl \
+     < ./backups/envel-20261205T030000Z.dump
+   ```
+
+4. **Verify the ZBB invariant against the restored database:**
 
    ```sh
    DATABASE_OWNER_URL="postgresql://envel_owner:envel_owner_dev_password@localhost:5432/envel_restore_drill" \
@@ -153,13 +117,13 @@ Verify backup integrity every quarter by restoring into a throwaway database and
    docker compose exec -T postgres dropdb -U envel_owner envel_restore_drill
    ```
 
----
+To replace the live database, restore into a fresh database as above, stop the API, rename databases, and restart the API with the matching `DATABASE_URL`.
 
 ## 4. Pre-Upgrade / Pre-Migration Checklist
 
 Before running `pnpm db:migrate` or upgrading PostgreSQL:
 
-- [ ] **Take a fresh backup** using Section 1 and verify the `.dump` file is non-empty.
-- [ ] **Verify forward-only migrations:** Drizzle migrations in `packages/db/drizzle` are strictly forward-only. **Never edit an already-applied migration file** — always generate a new migration.
-- [ ] **Check pending migrations** in staging or a throwaway DB before applying to production.
-- [ ] **Run `pnpm --filter @envel/core verify:invariants`** after migrations complete to confirm `SUM(Account Balances) == RTA + SUM(Envelope Available)` holds for all users.
+- [ ] Take a fresh backup with `make backup` and confirm the log line reports a non-zero dump.
+- [ ] Verify forward-only migrations: Drizzle migrations in `packages/db/drizzle` are strictly forward-only. **Never edit an already-applied migration file** — always generate a new migration.
+- [ ] Check pending migrations in staging or a throwaway DB before applying them to production.
+- [ ] Run `pnpm --filter @envel/core verify:invariants` after migrations complete to confirm `SUM(Account Balances) == RTA + SUM(Envelope Available)` holds for all users.
