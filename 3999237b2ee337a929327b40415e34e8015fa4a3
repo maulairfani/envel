@@ -1,0 +1,12 @@
+HANDOFF
+project: envel
+branch: maulairfani/35-mcp-code-mode
+sha: 3999237b2ee337a929327b40415e34e8015fa4a3
+files: packages/codemode (new: registry, search, executor, runner, sandbox, errors, tools, tests); apps/api/src/mcp/server.ts; apps/api/src/mcp/route.ts; apps/api/src/env.ts; apps/api/package.json; apps/api/Dockerfile; apps/api/src/__tests__/mcp-code-mode.contract.test.ts (new); apps/api/src/__tests__/scheduled-payments.contract.test.ts (tool count 31→33); docs/adr/0006-mcp-code-mode.md; docs/adr/README.md; docs/architecture.md §7.2/§8; pnpm-lock.yaml
+TEST:
+- Full Vitest suite (16 files / 120 tests) in default MCP_MODE=both, and again with MCP_MODE=code and MCP_MODE=tools.
+- Code-mode contract test: 33 tools in both, exactly search+execute in code, 31 flat tools in tools; search returns transactions.recordExpense; execute commits and reports zbb.balanced; dry-run leaves no rows and replay commits.
+- Sandbox integration: atomic multi-method commit, throw rollback, dry-run rollback, escape probes, timeout mid-transaction rollback, OOM, RLS between two users, child env only DATABASE_URL.
+- Build pipeline: build:api compiles contracts/db/core/codemode/api; dist-mode execute works under plain node (no esbuild at runtime).
+- Token budget assertion: code-mode tool payload ≈403 tokens (<1500).
+RISK: dev/test sandbox bundles the runner with esbuild (dev dep) because tsx is blocked by Node --permission; production dist uses the compiled runner. node:vm is not a hardened boundary — see ADR 0006 (network is not gated by the permission model; the script simply has no fetch/net handle). One stale tool-count assertion in the #34 contract test changed from 31 to 33. PR #38 is open and not merged; issue #35 has the evidence comment.
