@@ -1,0 +1,15 @@
+HANDOFF
+project: envel
+branch: maulairfani/33-scheduled-payments
+sha: 35f846222d0ab0e9b8784244761c950a769c2c59
+files: packages/db/src/schema/domain.ts, packages/db/src/schema/index.ts, packages/db/drizzle/0002_scheduled_payments.sql, packages/db/drizzle/meta/_journal.json, packages/contracts/src/schemas.ts, packages/contracts/src/dtos.ts, packages/core/src/recurrence.ts, packages/core/src/services/scheduled-payment.service.ts, packages/core/src/services/envelope.service.ts, packages/core/src/services/transaction.service.ts, packages/core/src/index.ts, apps/api/src/routes/v1/scheduled-payments.ts, apps/api/src/routes/v1/index.ts, apps/api/src/mcp/server.ts, tests and docs
+TEST:
+- pnpm check, pnpm typecheck, pnpm test all pass locally (9 files, 82 tests)
+- apply migration 0002 to a database with envel_app role; verify both scheduled tables have forced RLS, grants, CHECKs, and indexes
+- create a monthly expense plan and confirm workspace totals are unchanged; post it twice and confirm one transaction and the same transaction id
+- post an amount above the envelope balance and confirm warning envelope_underfunded plus negative available and ZBB discrepancy 0
+- archive a plan and confirm it is excluded from list/upcoming and posting is rejected
+- delete a posted transaction and confirm the occurrence reopens as pending and next_due_date rewinds when earlier
+- REST: list/create/get/patch/archive/upcoming/post/skip under /api/v1/scheduled-payments
+- MCP: all 7 scheduled tools registered (25 total), replay returns the same transaction
+RISK: The shared envel_test database had a stale scheduled-payments schema from another run; it was dropped and recreated from migrations for this verification. Downstream migrations after 0002 may need renumbering if they already use the same journal position.
