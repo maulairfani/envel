@@ -4,6 +4,7 @@ import type { WorkspaceSnapshotDto } from "@envel/contracts";
 import { getPeriodDateRange } from "../period.js";
 import { normalizePeriod } from "../schemas.js";
 import { listEnvelopeGroups } from "./envelope.service.js";
+import { listWorkspaceGoals } from "./goal.service.js";
 import { getUserSettings } from "./settings.service.js";
 
 export interface AccountBalanceRow {
@@ -18,6 +19,7 @@ export interface MonthlyEnvelopeSummaryRow {
   id: string;
   groupId: string | null;
   name: string;
+  notes: string | null;
   icon: string | null;
   color: string | null;
   targetType: string | null;
@@ -99,6 +101,7 @@ export async function getMonthlyEnvelopeSummary(
     id: string;
     group_id: string | null;
     name: string;
+    notes: string | null;
     icon: string | null;
     color: string | null;
     target_type: string | null;
@@ -152,6 +155,7 @@ export async function getMonthlyEnvelopeSummary(
       e.id,
       e.group_id,
       e.name,
+      e.notes,
       e.icon,
       e.color,
       e.target_type,
@@ -176,6 +180,7 @@ export async function getMonthlyEnvelopeSummary(
     id: row.id,
     groupId: row.group_id,
     name: row.name,
+    notes: row.notes,
     icon: row.icon,
     color: row.color,
     targetType: row.target_type,
@@ -296,12 +301,13 @@ export async function getWorkspace(
     monthStartDay,
   );
 
-  const [readyToAssign, accounts, envelopeGroups, envelopes, invariant] =
+  const [readyToAssign, accounts, envelopeGroups, envelopes, goals, invariant] =
     await Promise.all([
       getReadyToAssign(tx),
       getAccountBalances(tx),
       listEnvelopeGroups(tx),
       getMonthlyEnvelopeSummary(tx, period, { monthStartDay }),
+      listWorkspaceGoals(tx),
       getZbbInvariantAudit(tx),
     ]);
 
@@ -314,6 +320,7 @@ export async function getWorkspace(
     accounts,
     envelopeGroups,
     envelopes,
+    goals,
     invariant,
   };
 }

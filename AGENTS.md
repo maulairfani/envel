@@ -19,6 +19,7 @@
 7. **Current Scope:**
    - **Active Packages:** `apps/api`, `apps/web` (React 19 + Vite + TanStack Router/Query), `packages/contracts`, `packages/core`, `packages/db`.
    - **Deferred:** Loans / Credit Cards, Split Transactions.
+8. **Goals Are Outside the Budget:** `goals` are pre-envelope wishlist records with no money, allocations, or ledger rows. They never enter RTA, envelope totals, or the ZBB invariant. Conversion into an envelope is one-way and idempotent; afterwards the envelope is the source of truth for money and target progress.
 
 ## Development Commands
 

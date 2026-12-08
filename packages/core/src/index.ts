@@ -11,3 +11,4 @@ export * from "./services/budget-query.service.js";
 export * from "./services/analytics.service.js";
 export * from "./services/settings.service.js";
 export * from "./services/scheduled-payment.service.js";
+export * from "./services/goal.service.js";

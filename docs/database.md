@@ -9,7 +9,8 @@
 5. **Integer Monetary Amounts (`BIGINT`):** All amounts are stored as strictly positive integers (`amount > 0`) in the currency's minor unit (whole IDR rupiah by default). Sign/direction is determined by `transactions.type` or `from_envelope_id` / `to_envelope_id`.
 6. **Soft Archiving:** Master entities (`accounts`, `categories`, `envelope_groups`, `envelopes`) use `is_archived BOOLEAN` instead of hard deletion when referenced by historical records.
 7. **Scheduled Payments Are a Plan Layer:** `scheduled_payments` and `scheduled_payment_occurrences` describe planned/expected money movements. They never contribute to account balances, RTA, or envelope `available`; those figures change only when an occurrence is explicitly posted as a real transaction. Scheduled payments are therefore never part of the ZBB invariant sum.
-8. **Clean Separation of Auth Tables:** Better Auth tables are prefixed with `auth_` (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, plus Better Auth OAuth/MCP plugin tables) so `auth_accounts` never collides with Envel's financial `accounts` table.
+8. **Goals Are Outside the Budget:** `goals` are intent/wishlist records that hold no money. They have no `assigned`, `available`, spending, or ledger rows; `SUM(goal.target_amount)` never appears in any workspace total. Conversion into a real envelope is one-way and idempotent — after conversion the linked envelope is the source of truth for money and target progress.
+9. **Clean Separation of Auth Tables:** Better Auth tables are prefixed with `auth_` (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, plus Better Auth OAuth/MCP plugin tables) so `auth_accounts` never collides with Envel's financial `accounts` table.
 
 ---
 
@@ -25,6 +26,7 @@ erDiagram
     auth_users ||--o{ budget_allocations : "owns"
     auth_users ||--o{ scheduled_payments : "owns"
     auth_users ||--o{ scheduled_payment_occurrences : "owns"
+    auth_users ||--o{ goals : "owns"
 
     accounts ||--o{ transactions : "account_id"
     accounts ||--o{ transactions : "transfer_account_id"
@@ -41,6 +43,7 @@ erDiagram
     scheduled_payments ||--o{ scheduled_payment_occurrences : "occurrences"
     scheduled_payments ||--o{ transactions : "posted occurrence"
     transactions ||--o| scheduled_payment_occurrences : "posted by"
+    envelopes ||--o| goals : "converted_envelope_id (one-way)"
 
     auth_users {
         uuid id PK
@@ -86,6 +89,7 @@ erDiagram
         uuid user_id FK
         uuid group_id FK "nullable"
         text name
+        text notes "nullable"
         text icon
         text color
         text target_type "nullable"
@@ -153,6 +157,21 @@ erDiagram
         uuid transaction_id FK "nullable, unique"
         timestamptz posted_at
         timestamptz created_at
+    }
+
+    goals {
+        uuid id PK
+        uuid user_id FK
+        text name
+        text notes
+        bigint target_amount "> 0"
+        date target_date "nullable"
+        text status "idea|planned|achieved|archived"
+        int sort_order
+        uuid converted_envelope_id FK "nullable, unique, one per goal"
+        timestamptz converted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
     }
 ```
 
@@ -231,6 +250,7 @@ CREATE TABLE envelopes (
     user_id       UUID NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
     group_id      UUID REFERENCES envelope_groups(id) ON DELETE SET NULL,
     name          TEXT NOT NULL,
+    notes         TEXT,
     icon          TEXT,
     color         TEXT,
     target_type   TEXT CHECK (
@@ -383,7 +403,37 @@ CREATE TABLE scheduled_payment_occurrences (
 
     CONSTRAINT uq_spo_payment_due_date UNIQUE (scheduled_payment_id, due_date)
 );
+
+-- ============================================================================
+-- 9. GOALS (Pre-envelope wishlist — never part of RTA/envelopes/ZBB)
+-- ============================================================================
+CREATE TABLE goals (
+    id                    UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id               UUID NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    name                  TEXT NOT NULL,
+    notes                 TEXT,
+    target_amount         BIGINT NOT NULL CHECK (target_amount > 0),
+    target_date           DATE,
+    status                TEXT NOT NULL DEFAULT 'idea'
+        CHECK (status IN ('idea', 'planned', 'achieved', 'archived')),
+    sort_order            INT NOT NULL DEFAULT 0,
+    converted_envelope_id UUID UNIQUE REFERENCES envelopes(id) ON DELETE SET NULL,
+    converted_at          TIMESTAMPTZ,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 ```
+
+> **Outside the budget:** `goals` has no allocation/ledger relationship and is
+> never read by balance, RTA, or envelope queries. Conversion is one-way and
+> idempotent: the first call creates one envelope (default active group
+> `Savings`, auto-created case-insensitively) and stamps
+> `converted_envelope_id` + `converted_at`; repeat calls return that envelope
+> without creating anything. If the envelope is later deleted,
+> `converted_envelope_id` becomes `NULL` (`ON DELETE SET NULL`) while
+> `converted_at` remains, so the next conversion returns a conflict instead of
+> creating a second envelope. Deleting an envelope does not clear
+> `converted_at`.
 
 > **Plan layer:** scheduled rows are never read by the balance/RTA/envelope queries.
 > Posting an occurrence creates a normal `transactions` row through the core
@@ -431,9 +481,14 @@ CREATE INDEX idx_sp_user_is_active
 CREATE INDEX idx_spo_user_status_due_date
     ON scheduled_payment_occurrences (user_id, status, due_date);
 
+-- Goals (outside the budget; status/sort_order drive the wishlist list)
+CREATE INDEX idx_goals_user_status_sort
+    ON goals (user_id, status, sort_order);
+
 -- Unique keys also serve as occurrence indexes:
 --   scheduled_payment_occurrences (scheduled_payment_id, due_date)
 --   scheduled_payment_occurrences (transaction_id)
+--   goals (converted_envelope_id)
 ```
 
 ---
@@ -454,7 +509,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 ### RLS Policies (Applied to Every Domain Table)
 
-Apply the exact same fail-closed pattern to `accounts`, `categories`, `envelope_groups`, `envelopes`, `transactions`, `budget_allocations`, `scheduled_payments`, and `scheduled_payment_occurrences`:
+Apply the exact same fail-closed pattern to `accounts`, `categories`, `envelope_groups`, `envelopes`, `transactions`, `budget_allocations`, `scheduled_payments`, `scheduled_payment_occurrences`, and `goals`:
 
 ```sql
 DO $$
@@ -469,7 +524,8 @@ BEGIN
         'transactions',
         'budget_allocations',
         'scheduled_payments',
-        'scheduled_payment_occurrences'
+        'scheduled_payment_occurrences',
+        'goals'
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
@@ -650,8 +706,8 @@ ORDER BY total_spent DESC;
 
 ### 7.5 ZBB Invariant Audit Query
 
-Must always return `discrepancy = 0`. Scheduled payments and occurrences are a
-plan layer and are intentionally absent from this audit:
+Must always return `discrepancy = 0`. Scheduled payments/occurrences and goals
+are plan/wishlist layers and are intentionally absent from this audit:
 
 ```sql
 WITH
