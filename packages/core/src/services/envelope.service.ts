@@ -157,6 +157,7 @@ export async function createEnvelope(
     .values({
       userId,
       name: input.name,
+      notes: input.notes ?? null,
       groupId: input.groupId ?? null,
       icon: input.icon ?? null,
       color: input.color ?? null,
@@ -212,6 +213,7 @@ export async function updateEnvelope(
     .update(envelopes)
     .set({
       ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
       ...(input.groupId !== undefined ? { groupId: input.groupId } : {}),
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
       ...(input.color !== undefined ? { color: input.color } : {}),

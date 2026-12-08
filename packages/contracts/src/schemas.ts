@@ -155,6 +155,7 @@ function validateTargetConsistency(
 export const createEnvelopeSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
+    notes: z.string().trim().max(1000).nullable().optional(),
     groupId: uuidSchema.nullable().optional(),
     icon: z.string().trim().max(50).nullable().optional(),
     color: z.string().trim().max(30).nullable().optional(),
@@ -167,6 +168,7 @@ export const createEnvelopeSchema = z
 
 export const updateEnvelopeSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
   groupId: uuidSchema.nullable().optional(),
   icon: z.string().trim().max(50).nullable().optional(),
   color: z.string().trim().max(30).nullable().optional(),
@@ -521,6 +523,50 @@ export type UpcomingScheduledPaymentsQuery = z.infer<
 export type ListScheduledPaymentsFilter = z.infer<
   typeof listScheduledPaymentsFilterSchema
 >;
+
+// ============================================================================
+// Goals (pre-envelope wishlist — outside the budget until converted)
+// ============================================================================
+export const goalStatusSchema = z.enum([
+  "idea",
+  "planned",
+  "achieved",
+  "archived",
+]);
+
+export const createGoalSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  notes: z.string().trim().max(1000).nullable().optional(),
+  targetAmount: positiveMoneySchema,
+  targetDate: dateStringSchema.nullable().optional(),
+  status: goalStatusSchema.optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+export const updateGoalSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+  targetAmount: positiveMoneySchema.optional(),
+  targetDate: dateStringSchema.nullable().optional(),
+  status: goalStatusSchema.optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+export const listGoalsFilterSchema = z.object({
+  status: goalStatusSchema.optional(),
+  includeArchived: z.boolean().default(false),
+});
+
+export const convertGoalSchema = z.object({
+  groupId: uuidSchema.optional(),
+  targetType: targetTypeSchema.optional(),
+});
+
+export type GoalStatus = z.infer<typeof goalStatusSchema>;
+export type CreateGoalInput = z.infer<typeof createGoalSchema>;
+export type UpdateGoalInput = z.infer<typeof updateGoalSchema>;
+export type ListGoalsFilter = z.infer<typeof listGoalsFilterSchema>;
+export type ConvertGoalInput = z.infer<typeof convertGoalSchema>;
 
 // ============================================================================
 // Analytics

@@ -13,6 +13,7 @@ import {
   categories,
   envelopeGroups,
   envelopes,
+  goals,
   scheduledPaymentOccurrences,
   scheduledPayments,
   transactions,
@@ -35,6 +36,7 @@ export const authUsersRelations = relations(authUsers, ({ many }) => ({
   budgetAllocations: many(budgetAllocations),
   scheduledPayments: many(scheduledPayments),
   scheduledPaymentOccurrences: many(scheduledPaymentOccurrences),
+  goals: many(goals),
 }));
 
 export const accountsRelations = relations(accounts, ({ one, many }) => ({
@@ -91,6 +93,7 @@ export const envelopesRelations = relations(envelopes, ({ one, many }) => ({
   allocationsFrom: many(budgetAllocations, { relationName: "fromEnvelope" }),
   allocationsTo: many(budgetAllocations, { relationName: "toEnvelope" }),
   scheduledPayments: many(scheduledPayments),
+  convertedGoals: many(goals),
 }));
 
 export const transactionsRelations = relations(transactions, ({ one }) => ({
@@ -188,3 +191,14 @@ export const scheduledPaymentOccurrencesRelations = relations(
     }),
   }),
 );
+
+export const goalsRelations = relations(goals, ({ one }) => ({
+  user: one(authUsers, {
+    fields: [goals.userId],
+    references: [authUsers.id],
+  }),
+  convertedEnvelope: one(envelopes, {
+    fields: [goals.convertedEnvelopeId],
+    references: [envelopes.id],
+  }),
+}));

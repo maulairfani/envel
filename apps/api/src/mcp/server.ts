@@ -6,10 +6,13 @@ import {
   archiveCategory,
   archiveEnvelope,
   archiveEnvelopeGroup,
+  archiveGoal,
   archiveScheduledPayment,
   assignToEnvelope,
   assignToEnvelopeSchema,
   categoryKindSchema,
+  convertGoalSchema,
+  convertGoalToEnvelope,
   createAccount,
   createAccountSchema,
   createCategory,
@@ -18,6 +21,8 @@ import {
   createEnvelopeGroup,
   createEnvelopeGroupSchema,
   createEnvelopeSchema,
+  createGoal,
+  createGoalSchema,
   createScheduledPayment,
   createScheduledPaymentSchema,
   deleteAccount,
@@ -27,15 +32,18 @@ import {
   deleteTransaction,
   getCategorySpending,
   getCategoryEnvelopeMatrix,
+  getGoalProgress,
   getUpcomingScheduledPayments,
   getUserSettings,
   getWorkspace,
+  goalStatusSchema,
   listAccounts,
   listAllocations,
   listAllocationsFilterSchema,
   listCategories,
   listEnvelopeGroups,
   listEnvelopes,
+  listGoals,
   listScheduledPayments,
   listTransactions,
   listTransactionsFilterSchema,
@@ -62,6 +70,8 @@ import {
   updateEnvelopeGroup,
   updateEnvelopeGroupSchema,
   updateEnvelopeSchema,
+  updateGoal,
+  updateGoalSchema,
   updateScheduledPayment,
   updateScheduledPaymentSchema,
   updateTransaction,
@@ -622,6 +632,82 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
           skipScheduledOccurrenceSchema.parse(input),
         ),
       ),
+  );
+
+  // 26. list_goals
+  server.tool(
+    "list_goals",
+    "List goals (pre-envelope wishlist). Goals hold no money and never affect account balances, RTA, envelope availability, or the ZBB invariant. Archived goals are excluded unless includeArchived is true.",
+    {
+      status: goalStatusSchema
+        .optional()
+        .describe("Filter by status: idea | planned | achieved | archived"),
+      includeArchived: z
+        .boolean()
+        .optional()
+        .describe("Include archived goals (default false)"),
+    },
+    async ({ status, includeArchived }) =>
+      runTool(db, userId, (tx) => listGoals(tx, { status, includeArchived })),
+  );
+
+  // 27. create_goal
+  server.tool(
+    "create_goal",
+    "Create a goal/wishlist intent record. This writes no ledger rows and does not change any budget totals until the goal is converted into an envelope.",
+    createGoalSchema.shape,
+    async (input) =>
+      runTool(db, userId, (tx) =>
+        createGoal(tx, userId, createGoalSchema.parse(input)),
+      ),
+  );
+
+  // 28. update_goal
+  server.tool(
+    "update_goal",
+    "Update a goal's name, notes, target, status, or sort order. Renaming or retargeting a converted goal never edits its envelope in v1.",
+    {
+      id: uuidSchema,
+      ...updateGoalSchema.shape,
+    },
+    async ({ id, ...rest }) =>
+      runTool(db, userId, (tx) =>
+        updateGoal(tx, id, updateGoalSchema.parse(rest)),
+      ),
+  );
+
+  // 29. archive_goal
+  server.tool(
+    "archive_goal",
+    "Archive a goal. Archived goals are excluded from default lists and cannot be converted; an already-converted goal's envelope is left untouched.",
+    {
+      id: uuidSchema,
+    },
+    async ({ id }) => runTool(db, userId, (tx) => archiveGoal(tx, id)),
+  );
+
+  // 30. convert_goal_to_envelope
+  server.tool(
+    "convert_goal_to_envelope",
+    "One-way, idempotent conversion of a goal into a real envelope (default group 'Savings', auto-created). Copies name, target, notes, date, and sort order; creates no allocation. A replay returns the same envelope; a deleted converted envelope returns a conflict.",
+    {
+      id: uuidSchema,
+      ...convertGoalSchema.shape,
+    },
+    async ({ id, ...rest }) =>
+      runTool(db, userId, (tx) =>
+        convertGoalToEnvelope(tx, userId, id, convertGoalSchema.parse(rest)),
+      ),
+  );
+
+  // 31. get_goal_progress
+  server.tool(
+    "get_goal_progress",
+    "Read goal progress. Plain (unconverted) goals report available=null and progressRatio=null. Converted goals derive available from the cumulative envelope balance (allocations minus expenses) and isFunded from targetAmount.",
+    {
+      id: uuidSchema,
+    },
+    async ({ id }) => runTool(db, userId, (tx) => getGoalProgress(tx, id)),
   );
 
   return server;

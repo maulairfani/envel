@@ -1,6 +1,7 @@
 import type {
   AccountType,
   CategoryKind,
+  GoalStatus,
   Recurrence,
   ScheduledOccurrenceStatus,
   TargetType,
@@ -63,6 +64,7 @@ export interface EnvelopeDto {
   userId: string;
   groupId: string | null;
   name: string;
+  notes: string | null;
   icon: string | null;
   color: string | null;
   targetType: TargetType | null;
@@ -77,6 +79,7 @@ export interface MonthlyEnvelopeSummaryDto {
   id: string;
   groupId: string | null;
   name: string;
+  notes: string | null;
   icon: string | null;
   color: string | null;
   targetType: string | null;
@@ -110,6 +113,7 @@ export interface WorkspaceSnapshotDto {
   accounts: AccountBalanceDto[];
   envelopeGroups: EnvelopeGroupDto[];
   envelopes: MonthlyEnvelopeSummaryDto[];
+  goals: WorkspaceGoalDto[];
   invariant: ZbbInvariantAuditDto;
 }
 
@@ -195,4 +199,40 @@ export interface PostScheduledPaymentResultDto {
 export interface SkipScheduledOccurrenceResultDto {
   created: boolean;
   occurrence: ScheduledPaymentOccurrenceDto;
+}
+
+export interface GoalDto {
+  id: string;
+  userId: string;
+  name: string;
+  notes: string | null;
+  targetAmount: number;
+  targetDate: string | null;
+  status: GoalStatus;
+  sortOrder: number;
+  convertedEnvelopeId: string | null;
+  convertedAt: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface GoalProgressDto {
+  goalId: string;
+  convertedEnvelopeId: string | null;
+  targetAmount: number;
+  available: number | null;
+  progressRatio: number | null;
+  isFunded: boolean;
+}
+
+export interface GoalConversionDto {
+  created: boolean;
+  goal: GoalDto;
+  envelope: EnvelopeDto;
+}
+
+export interface WorkspaceGoalDto extends GoalDto {
+  available: number | null;
+  progressRatio: number | null;
+  isFunded: boolean;
 }

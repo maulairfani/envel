@@ -124,6 +124,7 @@ export const envelopes = pgTable(
       onDelete: "set null",
     }),
     name: text("name").notNull(),
+    notes: text("notes"),
     icon: text("icon"),
     color: text("color"),
     targetType: text("target_type", {
@@ -420,6 +421,53 @@ export const userSettings = pgTable(
     check(
       "chk_user_settings_month_start_day",
       sql`${table.monthStartDay} BETWEEN 1 AND 31`,
+    ),
+  ],
+);
+
+// ============================================================================
+// 10. GOALS (Intent records — outside the budget until explicitly converted)
+// ============================================================================
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    notes: text("notes"),
+    targetAmount: bigint("target_amount", { mode: "number" }).notNull(),
+    targetDate: date("target_date"),
+    status: text("status", {
+      enum: ["idea", "planned", "achieved", "archived"],
+    })
+      .notNull()
+      .default("idea"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    convertedEnvelopeId: uuid("converted_envelope_id").references(
+      () => envelopes.id,
+      { onDelete: "set null" },
+    ),
+    convertedAt: timestamp("converted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("chk_goals_target_amount", sql`${table.targetAmount} > 0`),
+    check(
+      "chk_goals_status",
+      sql`${table.status} IN ('idea', 'planned', 'achieved', 'archived')`,
+    ),
+    unique("uq_goals_converted_envelope").on(table.convertedEnvelopeId),
+    index("idx_goals_user_status_sort").on(
+      table.userId,
+      table.status,
+      table.sortOrder,
     ),
   ],
 );
