@@ -1,5 +1,10 @@
 import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
-import { transactions, type DbTx } from "@envel/db";
+import {
+  scheduledPaymentOccurrences,
+  scheduledPayments,
+  transactions,
+  type DbTx,
+} from "@envel/db";
 import { NotFoundError, ValidationError } from "../errors.js";
 import type {
   ListTransactionsFilter,
@@ -286,6 +291,39 @@ export async function updateTransaction(
 }
 
 export async function deleteTransaction(tx: DbTx, id: string) {
+  const [occurrence] = await tx
+    .select()
+    .from(scheduledPaymentOccurrences)
+    .where(eq(scheduledPaymentOccurrences.transactionId, id))
+    .limit(1);
+
+  if (occurrence) {
+    // Serialise with post/skip on the same plan before reopening the occurrence.
+    await tx.execute(
+      sql`SELECT id FROM scheduled_payments WHERE id = ${occurrence.scheduledPaymentId} FOR UPDATE`,
+    );
+
+    await tx
+      .update(scheduledPaymentOccurrences)
+      .set({ status: "pending", transactionId: null, postedAt: null })
+      .where(eq(scheduledPaymentOccurrences.id, occurrence.id));
+
+    const [plan] = await tx
+      .select()
+      .from(scheduledPayments)
+      .where(eq(scheduledPayments.id, occurrence.scheduledPaymentId))
+      .limit(1);
+
+    // Rewind next_due_date only when the reopened date is earlier; one-off
+    // plans keep their stored due date.
+    if (plan && occurrence.dueDate < plan.nextDueDate) {
+      await tx
+        .update(scheduledPayments)
+        .set({ nextDueDate: occurrence.dueDate, updatedAt: new Date() })
+        .where(eq(scheduledPayments.id, plan.id));
+    }
+  }
+
   const [deleted] = await tx
     .delete(transactions)
     .where(eq(transactions.id, id))

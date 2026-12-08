@@ -11,6 +11,7 @@ import {
   createEnvelopeRoutes,
 } from "./envelopes.js";
 import { createSettingsRoutes } from "./settings.js";
+import { createScheduledPaymentRoutes } from "./scheduled-payments.js";
 import { createTransactionRoutes } from "./transactions.js";
 import { createWorkspaceRoutes } from "./workspace.js";
 
@@ -26,6 +27,7 @@ export function createV1Router(db: Db, auth: Auth) {
   v1.route("/envelope-groups", createEnvelopeGroupRoutes(db));
   v1.route("/envelopes", createEnvelopeRoutes(db));
   v1.route("/transactions", createTransactionRoutes(db));
+  v1.route("/scheduled-payments", createScheduledPaymentRoutes(db));
   v1.route("/allocations", createAllocationRoutes(db));
   v1.route("/analytics", createAnalyticsRoutes(db));
 

@@ -232,7 +232,7 @@ export async function updateEnvelope(
   return updated!;
 }
 
-async function getEnvelopeCumulativeAvailable(
+export async function getEnvelopeAvailable(
   tx: DbTx,
   envelopeId: string,
 ): Promise<number> {
@@ -269,7 +269,7 @@ export async function archiveEnvelope(
   await getEnvelopeById(tx, id);
 
   if (archived && !force) {
-    const available = await getEnvelopeCumulativeAvailable(tx, id);
+    const available = await getEnvelopeAvailable(tx, id);
     if (available !== 0) {
       throw new ConflictError(
         `Envelope has a non-zero available balance (${available}). Reallocate funds first or pass force: true.`,
