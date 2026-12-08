@@ -52,6 +52,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-change-me-at-least-32-characters-long}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       API_PORT: 3000
+      MCP_MODE: ${MCP_MODE:-code}
     ports:
       - "${API_PORT:-3000}:3000"
     restart: unless-stopped
