@@ -1,6 +1,8 @@
 import type {
   AccountType,
   CategoryKind,
+  Recurrence,
+  ScheduledOccurrenceStatus,
   TargetType,
   TransactionType,
 } from "./schemas.js";
@@ -141,4 +143,56 @@ export interface AllocationDto {
   amount: number;
   memo: string | null;
   createdAt: Date | string;
+}
+
+export interface ScheduledPaymentDto {
+  id: string;
+  userId: string;
+  name: string;
+  payee: string | null;
+  type: TransactionType;
+  amount: number;
+  accountId: string;
+  categoryId: string | null;
+  envelopeId: string | null;
+  transferAccountId: string | null;
+  recurrence: Recurrence;
+  intervalCount: number;
+  anchorDay: number;
+  anchorMonth: number | null;
+  nextDueDate: string;
+  isActive: boolean;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface ScheduledPaymentOccurrenceDto {
+  id: string;
+  userId: string;
+  scheduledPaymentId: string;
+  dueDate: string;
+  status: ScheduledOccurrenceStatus;
+  transactionId: string | null;
+  postedAt: Date | string | null;
+  createdAt: Date | string;
+}
+
+export interface UpcomingScheduledPaymentDto {
+  scheduledPaymentId: string;
+  dueDate: string;
+  isOverdue: boolean;
+  scheduledPayment: ScheduledPaymentDto;
+}
+
+export interface PostScheduledPaymentResultDto {
+  created: boolean;
+  occurrence: ScheduledPaymentOccurrenceDto;
+  transaction: TransactionDto;
+  warning?: "envelope_underfunded";
+  available?: number;
+}
+
+export interface SkipScheduledOccurrenceResultDto {
+  created: boolean;
+  occurrence: ScheduledPaymentOccurrenceDto;
 }

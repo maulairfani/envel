@@ -6,6 +6,7 @@ import {
   archiveCategory,
   archiveEnvelope,
   archiveEnvelopeGroup,
+  archiveScheduledPayment,
   assignToEnvelope,
   assignToEnvelopeSchema,
   categoryKindSchema,
@@ -17,6 +18,8 @@ import {
   createEnvelopeGroup,
   createEnvelopeGroupSchema,
   createEnvelopeSchema,
+  createScheduledPayment,
+  createScheduledPaymentSchema,
   deleteAccount,
   deleteCategory,
   deleteEnvelope,
@@ -24,6 +27,7 @@ import {
   deleteTransaction,
   getCategorySpending,
   getCategoryEnvelopeMatrix,
+  getUpcomingScheduledPayments,
   getUserSettings,
   getWorkspace,
   listAccounts,
@@ -32,11 +36,14 @@ import {
   listCategories,
   listEnvelopeGroups,
   listEnvelopes,
+  listScheduledPayments,
   listTransactions,
   listTransactionsFilterSchema,
   moveBetweenEnvelopes,
   moveBetweenEnvelopesSchema,
   normalizePeriod,
+  postScheduledPayment,
+  postScheduledPaymentSchema,
   recordExpense,
   recordExpenseSchema,
   recordIncome,
@@ -44,6 +51,9 @@ import {
   recordTransfer,
   recordTransferSchema,
   resolveCurrentPeriod,
+  scheduledPaymentInputShape,
+  skipScheduledOccurrence,
+  skipScheduledOccurrenceSchema,
   updateAccount,
   updateAccountSchema,
   updateCategory,
@@ -52,6 +62,8 @@ import {
   updateEnvelopeGroup,
   updateEnvelopeGroupSchema,
   updateEnvelopeSchema,
+  updateScheduledPayment,
+  updateScheduledPaymentSchema,
   updateTransaction,
   updateTransactionSchema,
   updateUserSettings,
@@ -471,6 +483,143 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
         updateUserSettings(
           tx,
           updateUserSettingsSchema.parse({ monthStartDay }),
+        ),
+      ),
+  );
+
+  // 19. list_scheduled_payments
+  server.tool(
+    "list_scheduled_payments",
+    "List scheduled payment plans (bills, subscriptions, transfers, income reminders). Nothing is auto-posted and plans never change account balances, RTA, or envelope availability until posted.",
+    {
+      includeArchived: z
+        .boolean()
+        .optional()
+        .describe("Include archived/inactive plans (default false)"),
+    },
+    async ({ includeArchived }) =>
+      runTool(db, userId, (tx) =>
+        listScheduledPayments(tx, { includeArchived }),
+      ),
+  );
+
+  // 20. create_scheduled_payment
+  server.tool(
+    "create_scheduled_payment",
+    "Create a recurring or one-off planned expense, income, or transfer. This only stores a plan: no transaction is written and workspace totals do not change until post_scheduled_payment is called.",
+    scheduledPaymentInputShape,
+    async (input) =>
+      runTool(db, userId, (tx) =>
+        createScheduledPayment(
+          tx,
+          userId,
+          createScheduledPaymentSchema.parse(input),
+        ),
+      ),
+  );
+
+  // 21. update_scheduled_payment
+  server.tool(
+    "update_scheduled_payment",
+    "Update a scheduled payment plan (amount, references, recurrence, next due date, or active state). Plans never touch the ledger until posted.",
+    {
+      id: uuidSchema,
+      ...updateScheduledPaymentSchema.shape,
+    },
+    async ({ id, ...rest }) =>
+      runTool(db, userId, (tx) =>
+        updateScheduledPayment(
+          tx,
+          id,
+          updateScheduledPaymentSchema.parse(rest),
+        ),
+      ),
+  );
+
+  // 22. archive_scheduled_payment
+  server.tool(
+    "archive_scheduled_payment",
+    "Archive (or restore with archived: false) a scheduled payment plan. Archived plans are excluded from lists/upcoming by default and cannot be posted.",
+    {
+      id: uuidSchema,
+      archived: z.boolean().optional().describe("Default true"),
+    },
+    async ({ id, archived }) =>
+      runTool(db, userId, (tx) =>
+        archiveScheduledPayment(tx, id, archived ?? true),
+      ),
+  );
+
+  // 23. get_upcoming_scheduled_payments
+  server.tool(
+    "get_upcoming_scheduled_payments",
+    "Project upcoming and overdue scheduled payments on read. Defaults to the current budget cycle end; overdue items are always included. Nothing is auto-posted or materialised.",
+    {
+      windowDays: z
+        .number()
+        .int()
+        .min(0)
+        .max(3650)
+        .optional()
+        .describe(
+          "Project this many days ahead from today instead of the cycle end",
+        ),
+    },
+    async ({ windowDays }) =>
+      runTool(db, userId, (tx) =>
+        getUpcomingScheduledPayments(tx, { windowDays }),
+      ),
+  );
+
+  // 24. post_scheduled_payment
+  server.tool(
+    "post_scheduled_payment",
+    "Post one scheduled occurrence as a real transaction. Nothing is auto-posted; this tool writes exactly one transaction and is safe to retry (replay returns the same transaction). Underfunded expenses are allowed and return warning 'envelope_underfunded'.",
+    {
+      occurrenceId: uuidSchema
+        .optional()
+        .describe("Post this occurrence by ID"),
+      scheduledPaymentId: uuidSchema
+        .optional()
+        .describe("Plan ID when dueDate is provided instead of occurrenceId"),
+      dueDate: dateStringSchema
+        .optional()
+        .describe("Scheduled due date YYYY-MM-DD (with scheduledPaymentId)"),
+      occurredDate: dateStringSchema
+        .optional()
+        .describe("Ledger date to record; defaults to dueDate"),
+    },
+    async (input) =>
+      runTool(db, userId, (tx) =>
+        postScheduledPayment(
+          tx,
+          userId,
+          postScheduledPaymentSchema.parse(input),
+        ),
+      ),
+  );
+
+  // 25. skip_scheduled_occurrence
+  server.tool(
+    "skip_scheduled_occurrence",
+    "Skip one scheduled occurrence without writing a transaction. The skipped due date is excluded from upcoming projections and safe to retry.",
+    {
+      occurrenceId: uuidSchema
+        .optional()
+        .describe("Skip this occurrence by ID"),
+      scheduledPaymentId: uuidSchema
+        .optional()
+        .describe("Plan ID when dueDate is provided instead of occurrenceId"),
+      dueDate: dateStringSchema
+        .optional()
+        .describe("Scheduled due date YYYY-MM-DD (with scheduledPaymentId)"),
+    },
+    async (input) =>
+      runTool(db, userId, (tx) =>
+        skipScheduledOccurrence(
+          tx,
+          userId,
+          skipScheduledOccurrenceSchema.parse(input),
         ),
       ),
   );

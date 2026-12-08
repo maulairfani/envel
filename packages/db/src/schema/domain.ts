@@ -283,7 +283,127 @@ export const budgetAllocations = pgTable(
 );
 
 // ============================================================================
-// 7. USER SETTINGS (Per-user preferences; one row per user)
+// 7. SCHEDULED PAYMENTS (Plan layer — never touches the ledger until posted)
+// ============================================================================
+export const scheduledPayments = pgTable(
+  "scheduled_payments",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    payee: text("payee"),
+    type: text("type", { enum: ["expense", "income", "transfer"] }).notNull(),
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "restrict" }),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "restrict",
+    }),
+    envelopeId: uuid("envelope_id").references(() => envelopes.id, {
+      onDelete: "restrict",
+    }),
+    transferAccountId: uuid("transfer_account_id").references(
+      () => accounts.id,
+      { onDelete: "restrict" },
+    ),
+    recurrence: text("recurrence", {
+      enum: ["none", "weekly", "monthly", "yearly"],
+    })
+      .notNull()
+      .default("none"),
+    intervalCount: integer("interval_count").notNull().default(1),
+    anchorDay: smallint("anchor_day").notNull(),
+    anchorMonth: smallint("anchor_month"),
+    nextDueDate: date("next_due_date").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "chk_sp_type",
+      sql`${table.type} IN ('expense', 'income', 'transfer')`,
+    ),
+    check("chk_sp_amount_positive", sql`${table.amount} > 0`),
+    check(
+      "chk_sp_recurrence",
+      sql`${table.recurrence} IN ('none', 'weekly', 'monthly', 'yearly')`,
+    ),
+    check("chk_sp_interval_count", sql`${table.intervalCount} >= 1`),
+    check("chk_sp_anchor_day", sql`${table.anchorDay} BETWEEN 1 AND 31`),
+    check(
+      "chk_sp_anchor_month",
+      sql`${table.anchorMonth} IS NULL OR ${table.anchorMonth} BETWEEN 1 AND 12`,
+    ),
+    check(
+      "chk_sp_expense",
+      sql`${table.type} <> 'expense' OR (${table.categoryId} IS NOT NULL AND ${table.envelopeId} IS NOT NULL AND ${table.transferAccountId} IS NULL)`,
+    ),
+    check(
+      "chk_sp_income",
+      sql`${table.type} <> 'income' OR (${table.envelopeId} IS NULL AND ${table.transferAccountId} IS NULL)`,
+    ),
+    check(
+      "chk_sp_transfer",
+      sql`${table.type} <> 'transfer' OR (${table.categoryId} IS NULL AND ${table.envelopeId} IS NULL AND ${table.transferAccountId} IS NOT NULL AND ${table.transferAccountId} <> ${table.accountId})`,
+    ),
+    index("idx_sp_user_next_due_date").on(table.userId, table.nextDueDate),
+    index("idx_sp_user_is_active").on(table.userId, table.isActive),
+  ],
+);
+
+// ============================================================================
+// 8. SCHEDULED PAYMENT OCCURRENCES (Audit trail for post/skip actions)
+// ============================================================================
+export const scheduledPaymentOccurrences = pgTable(
+  "scheduled_payment_occurrences",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    scheduledPaymentId: uuid("scheduled_payment_id")
+      .notNull()
+      .references(() => scheduledPayments.id, { onDelete: "cascade" }),
+    dueDate: date("due_date").notNull(),
+    status: text("status", { enum: ["pending", "posted", "skipped"] })
+      .notNull()
+      .default("pending"),
+    transactionId: uuid("transaction_id").references(() => transactions.id, {
+      onDelete: "set null",
+    }),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique("uq_spo_payment_due_date").on(
+      table.scheduledPaymentId,
+      table.dueDate,
+    ),
+    unique("uq_spo_transaction").on(table.transactionId),
+    check(
+      "chk_spo_status",
+      sql`${table.status} IN ('pending', 'posted', 'skipped')`,
+    ),
+    index("idx_spo_user_status_due_date").on(
+      table.userId,
+      table.status,
+      table.dueDate,
+    ),
+  ],
+);
+
+// ============================================================================
+// 9. USER SETTINGS (Per-user preferences; one row per user)
 // ============================================================================
 export const userSettings = pgTable(
   "user_settings",

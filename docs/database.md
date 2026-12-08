@@ -8,7 +8,8 @@
 4. **Ledger-Derived Balances (No Stored `balance` or `carryover`):** Account balances, Ready to Assign (RTA), and monthly envelope rollovers are computed directly from `transactions` and `budget_allocations`.
 5. **Integer Monetary Amounts (`BIGINT`):** All amounts are stored as strictly positive integers (`amount > 0`) in the currency's minor unit (whole IDR rupiah by default). Sign/direction is determined by `transactions.type` or `from_envelope_id` / `to_envelope_id`.
 6. **Soft Archiving:** Master entities (`accounts`, `categories`, `envelope_groups`, `envelopes`) use `is_archived BOOLEAN` instead of hard deletion when referenced by historical records.
-7. **Clean Separation of Auth Tables:** Better Auth tables are prefixed with `auth_` (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, plus Better Auth OAuth/MCP plugin tables) so `auth_accounts` never collides with Envel's financial `accounts` table.
+7. **Scheduled Payments Are a Plan Layer:** `scheduled_payments` and `scheduled_payment_occurrences` describe planned/expected money movements. They never contribute to account balances, RTA, or envelope `available`; those figures change only when an occurrence is explicitly posted as a real transaction. Scheduled payments are therefore never part of the ZBB invariant sum.
+8. **Clean Separation of Auth Tables:** Better Auth tables are prefixed with `auth_` (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, plus Better Auth OAuth/MCP plugin tables) so `auth_accounts` never collides with Envel's financial `accounts` table.
 
 ---
 
@@ -22,15 +23,24 @@ erDiagram
     auth_users ||--o{ envelopes : "owns"
     auth_users ||--o{ transactions : "owns"
     auth_users ||--o{ budget_allocations : "owns"
+    auth_users ||--o{ scheduled_payments : "owns"
+    auth_users ||--o{ scheduled_payment_occurrences : "owns"
 
     accounts ||--o{ transactions : "account_id"
     accounts ||--o{ transactions : "transfer_account_id"
+    accounts ||--o{ scheduled_payments : "account_id"
+    accounts ||--o{ scheduled_payments : "transfer_account_id"
     categories ||--o{ categories : "parent_id"
     categories ||--o{ transactions : "category_id"
+    categories ||--o{ scheduled_payments : "category_id"
     envelope_groups ||--o{ envelopes : "group_id"
     envelopes ||--o{ transactions : "envelope_id"
     envelopes ||--o{ budget_allocations : "from_envelope_id"
     envelopes ||--o{ budget_allocations : "to_envelope_id"
+    envelopes ||--o{ scheduled_payments : "envelope_id"
+    scheduled_payments ||--o{ scheduled_payment_occurrences : "occurrences"
+    scheduled_payments ||--o{ transactions : "posted occurrence"
+    transactions ||--o| scheduled_payment_occurrences : "posted by"
 
     auth_users {
         uuid id PK
@@ -110,6 +120,38 @@ erDiagram
         uuid to_envelope_id FK "NULL = RTA"
         bigint amount "> 0"
         text memo
+        timestamptz created_at
+    }
+
+    scheduled_payments {
+        uuid id PK
+        uuid user_id FK
+        text name
+        text payee
+        text type "expense|income|transfer"
+        bigint amount "> 0"
+        uuid account_id FK
+        uuid category_id FK "expense or income"
+        uuid envelope_id FK "expense only"
+        uuid transfer_account_id FK "transfer only"
+        text recurrence "none|weekly|monthly|yearly"
+        int interval_count ">= 1"
+        smallint anchor_day "1-31"
+        smallint anchor_month "1-12, yearly"
+        date next_due_date "earliest unposted"
+        bool is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    scheduled_payment_occurrences {
+        uuid id PK
+        uuid user_id FK
+        uuid scheduled_payment_id FK
+        date due_date
+        text status "pending|posted|skipped"
+        uuid transaction_id FK "nullable, unique"
+        timestamptz posted_at
         timestamptz created_at
     }
 ```
@@ -274,7 +316,79 @@ CREATE TABLE budget_allocations (
         from_envelope_id IS DISTINCT FROM to_envelope_id
     )
 );
+
+-- ============================================================================
+-- 7. SCHEDULED PAYMENTS (Plan layer — 0 effect on balances/RTA/envelopes)
+-- ============================================================================
+CREATE TABLE scheduled_payments (
+    id                  UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id             UUID NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    name                TEXT NOT NULL,
+    payee               TEXT,
+    type                TEXT NOT NULL CHECK (type IN ('expense', 'income', 'transfer')),
+    amount              BIGINT NOT NULL CHECK (amount > 0),
+    account_id          UUID NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+    category_id         UUID REFERENCES categories(id) ON DELETE RESTRICT,
+    envelope_id         UUID REFERENCES envelopes(id) ON DELETE RESTRICT,
+    transfer_account_id UUID REFERENCES accounts(id) ON DELETE RESTRICT,
+    recurrence          TEXT NOT NULL DEFAULT 'none'
+        CHECK (recurrence IN ('none', 'weekly', 'monthly', 'yearly')),
+    interval_count      INT NOT NULL DEFAULT 1 CHECK (interval_count >= 1),
+    anchor_day          SMALLINT NOT NULL CHECK (anchor_day BETWEEN 1 AND 31),
+    anchor_month        SMALLINT CHECK (anchor_month BETWEEN 1 AND 12),
+    next_due_date       DATE NOT NULL,
+    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    -- Expense: MUST have both Category and Envelope, never a transfer target
+    CONSTRAINT chk_sp_expense CHECK (
+        type <> 'expense' OR (
+            category_id IS NOT NULL AND
+            envelope_id IS NOT NULL AND
+            transfer_account_id IS NULL
+        )
+    ),
+    -- Income: flows into RTA (no Envelope), optional income Category
+    CONSTRAINT chk_sp_income CHECK (
+        type <> 'income' OR (
+            envelope_id IS NULL AND
+            transfer_account_id IS NULL
+        )
+    ),
+    -- Transfer: account-to-account only (no Category, no Envelope)
+    CONSTRAINT chk_sp_transfer CHECK (
+        type <> 'transfer' OR (
+            category_id IS NULL AND
+            envelope_id IS NULL AND
+            transfer_account_id IS NOT NULL AND
+            transfer_account_id <> account_id
+        )
+    )
+);
+
+-- ============================================================================
+-- 8. SCHEDULED PAYMENT OCCURRENCES (Created only on explicit post/skip)
+-- ============================================================================
+CREATE TABLE scheduled_payment_occurrences (
+    id                    UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id               UUID NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    scheduled_payment_id  UUID NOT NULL REFERENCES scheduled_payments(id) ON DELETE CASCADE,
+    due_date              DATE NOT NULL,
+    status                TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'posted', 'skipped')),
+    transaction_id        UUID UNIQUE REFERENCES transactions(id) ON DELETE SET NULL,
+    posted_at             TIMESTAMPTZ,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_spo_payment_due_date UNIQUE (scheduled_payment_id, due_date)
+);
 ```
+
+> **Plan layer:** scheduled rows are never read by the balance/RTA/envelope queries.
+> Posting an occurrence creates a normal `transactions` row through the core
+> transaction services; deleting that transaction un-posts the occurrence
+> (`status = 'pending'`, `transaction_id = NULL` via `ON DELETE SET NULL`).
 
 ---
 
@@ -308,6 +422,18 @@ CREATE INDEX idx_alloc_user_from_env
 CREATE INDEX idx_alloc_user_to_env
     ON budget_allocations (user_id, to_envelope_id, period)
     WHERE to_envelope_id IS NOT NULL;
+
+-- Scheduled Payments (plan layer)
+CREATE INDEX idx_sp_user_next_due_date
+    ON scheduled_payments (user_id, next_due_date);
+CREATE INDEX idx_sp_user_is_active
+    ON scheduled_payments (user_id, is_active);
+CREATE INDEX idx_spo_user_status_due_date
+    ON scheduled_payment_occurrences (user_id, status, due_date);
+
+-- Unique keys also serve as occurrence indexes:
+--   scheduled_payment_occurrences (scheduled_payment_id, due_date)
+--   scheduled_payment_occurrences (transaction_id)
 ```
 
 ---
@@ -328,7 +454,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 ### RLS Policies (Applied to Every Domain Table)
 
-Apply the exact same fail-closed pattern to `accounts`, `categories`, `envelope_groups`, `envelopes`, `transactions`, and `budget_allocations`:
+Apply the exact same fail-closed pattern to `accounts`, `categories`, `envelope_groups`, `envelopes`, `transactions`, `budget_allocations`, `scheduled_payments`, and `scheduled_payment_occurrences`:
 
 ```sql
 DO $$
@@ -341,7 +467,9 @@ BEGIN
         'envelope_groups',
         'envelopes',
         'transactions',
-        'budget_allocations'
+        'budget_allocations',
+        'scheduled_payments',
+        'scheduled_payment_occurrences'
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
@@ -522,7 +650,8 @@ ORDER BY total_spent DESC;
 
 ### 7.5 ZBB Invariant Audit Query
 
-Must always return `discrepancy = 0`:
+Must always return `discrepancy = 0`. Scheduled payments and occurrences are a
+plan layer and are intentionally absent from this audit:
 
 ```sql
 WITH

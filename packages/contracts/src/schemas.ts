@@ -292,6 +292,237 @@ export type WithdrawToRtaInput = z.infer<typeof withdrawToRtaSchema>;
 export type ListAllocationsFilter = z.infer<typeof listAllocationsFilterSchema>;
 
 // ============================================================================
+// Scheduled Payments (plan layer — nothing posts automatically)
+// ============================================================================
+export const recurrenceSchema = z.enum(["none", "weekly", "monthly", "yearly"]);
+
+export const scheduledOccurrenceStatusSchema = z.enum([
+  "pending",
+  "posted",
+  "skipped",
+]);
+
+interface ScheduledTypeRuleInput {
+  type: TransactionType;
+  accountId: string;
+  categoryId?: string | null;
+  envelopeId?: string | null;
+  transferAccountId?: string | null;
+}
+
+function validateScheduledPaymentTypeRules(
+  data: ScheduledTypeRuleInput,
+  ctx: z.RefinementCtx,
+) {
+  const categoryId = data.categoryId ?? null;
+  const envelopeId = data.envelopeId ?? null;
+  const transferAccountId = data.transferAccountId ?? null;
+
+  if (data.type === "expense") {
+    if (!categoryId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "categoryId is required for expense scheduled payments",
+        path: ["categoryId"],
+      });
+    }
+    if (!envelopeId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "envelopeId is required for expense scheduled payments",
+        path: ["envelopeId"],
+      });
+    }
+    if (transferAccountId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "transferAccountId must be omitted for expense scheduled payments",
+        path: ["transferAccountId"],
+      });
+    }
+    return;
+  }
+
+  if (data.type === "income") {
+    if (envelopeId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "envelopeId must be omitted for income scheduled payments",
+        path: ["envelopeId"],
+      });
+    }
+    if (transferAccountId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "transferAccountId must be omitted for income scheduled payments",
+        path: ["transferAccountId"],
+      });
+    }
+    return;
+  }
+
+  if (!transferAccountId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "transferAccountId is required for transfer scheduled payments",
+      path: ["transferAccountId"],
+    });
+  } else if (transferAccountId === data.accountId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "accountId and transferAccountId must be different",
+      path: ["transferAccountId"],
+    });
+  }
+  if (categoryId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "categoryId must be omitted for transfer scheduled payments",
+      path: ["categoryId"],
+    });
+  }
+  if (envelopeId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "envelopeId must be omitted for transfer scheduled payments",
+      path: ["envelopeId"],
+    });
+  }
+}
+
+/**
+ * Shared create input shape. Exported separately so MCP tool registration can
+ * reuse the object shape (a refined schema loses `.shape`).
+ */
+export const scheduledPaymentInputShape = {
+  name: z.string().trim().min(1).max(100),
+  payee: z.string().trim().max(200).nullable().optional(),
+  type: transactionTypeSchema,
+  amount: positiveMoneySchema,
+  accountId: uuidSchema,
+  categoryId: uuidSchema.nullable().optional(),
+  envelopeId: uuidSchema.nullable().optional(),
+  transferAccountId: uuidSchema.nullable().optional(),
+  recurrence: recurrenceSchema.default("none"),
+  intervalCount: z.number().int().min(1).max(520).default(1),
+  nextDueDate: dateStringSchema,
+  isActive: z.boolean().default(true),
+};
+
+export const createScheduledPaymentSchema = z
+  .object(scheduledPaymentInputShape)
+  .superRefine((data, ctx) => {
+    validateScheduledPaymentTypeRules(data, ctx);
+    if (data.recurrence === "none" && data.intervalCount !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "intervalCount must be 1 when recurrence is 'none'",
+        path: ["intervalCount"],
+      });
+    }
+  });
+
+export const updateScheduledPaymentSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  payee: z.string().trim().max(200).nullable().optional(),
+  type: transactionTypeSchema.optional(),
+  amount: positiveMoneySchema.optional(),
+  accountId: uuidSchema.optional(),
+  categoryId: uuidSchema.nullable().optional(),
+  envelopeId: uuidSchema.nullable().optional(),
+  transferAccountId: uuidSchema.nullable().optional(),
+  recurrence: recurrenceSchema.optional(),
+  intervalCount: z.number().int().min(1).max(520).optional(),
+  nextDueDate: dateStringSchema.optional(),
+  isActive: z.boolean().optional(),
+});
+
+interface ScheduledOccurrenceTargetInput {
+  occurrenceId?: string;
+  scheduledPaymentId?: string;
+  dueDate?: string;
+}
+
+function validateOccurrenceTarget(
+  data: ScheduledOccurrenceTargetInput,
+  ctx: z.RefinementCtx,
+) {
+  const byOccurrence = data.occurrenceId !== undefined;
+  const hasScheduledPaymentId = data.scheduledPaymentId !== undefined;
+  const hasDueDate = data.dueDate !== undefined;
+
+  if (byOccurrence) {
+    if (hasScheduledPaymentId || hasDueDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Provide either occurrenceId or scheduledPaymentId + dueDate, not both",
+        path: ["occurrenceId"],
+      });
+    }
+    return;
+  }
+
+  if (!hasScheduledPaymentId || !hasDueDate) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Provide occurrenceId, or both scheduledPaymentId and dueDate",
+      path: ["occurrenceId"],
+    });
+  }
+}
+
+const scheduledOccurrenceTargetShape = {
+  occurrenceId: uuidSchema.optional(),
+  scheduledPaymentId: uuidSchema.optional(),
+  dueDate: dateStringSchema.optional(),
+};
+
+export const postScheduledPaymentSchema = z
+  .object({
+    ...scheduledOccurrenceTargetShape,
+    occurredDate: dateStringSchema.optional(),
+  })
+  .superRefine(validateOccurrenceTarget);
+
+export const skipScheduledOccurrenceSchema = z
+  .object(scheduledOccurrenceTargetShape)
+  .superRefine(validateOccurrenceTarget);
+
+export const upcomingScheduledPaymentsQuerySchema = z.object({
+  windowDays: z.number().int().min(0).max(3650).optional(),
+});
+
+export const listScheduledPaymentsFilterSchema = z.object({
+  includeArchived: z.boolean().default(false),
+});
+
+export type Recurrence = z.infer<typeof recurrenceSchema>;
+export type ScheduledOccurrenceStatus = z.infer<
+  typeof scheduledOccurrenceStatusSchema
+>;
+export type CreateScheduledPaymentInput = z.infer<
+  typeof createScheduledPaymentSchema
+>;
+export type UpdateScheduledPaymentInput = z.infer<
+  typeof updateScheduledPaymentSchema
+>;
+export type PostScheduledPaymentInput = z.infer<
+  typeof postScheduledPaymentSchema
+>;
+export type SkipScheduledOccurrenceInput = z.infer<
+  typeof skipScheduledOccurrenceSchema
+>;
+export type UpcomingScheduledPaymentsQuery = z.infer<
+  typeof upcomingScheduledPaymentsQuerySchema
+>;
+export type ListScheduledPaymentsFilter = z.infer<
+  typeof listScheduledPaymentsFilterSchema
+>;
+
+// ============================================================================
 // Analytics
 // ============================================================================
 export const dateRangeSchema = z.object({

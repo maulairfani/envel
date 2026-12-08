@@ -13,6 +13,8 @@ import {
   categories,
   envelopeGroups,
   envelopes,
+  scheduledPaymentOccurrences,
+  scheduledPayments,
   transactions,
 } from "./domain.js";
 
@@ -31,6 +33,8 @@ export const authUsersRelations = relations(authUsers, ({ many }) => ({
   envelopes: many(envelopes),
   transactions: many(transactions),
   budgetAllocations: many(budgetAllocations),
+  scheduledPayments: many(scheduledPayments),
+  scheduledPaymentOccurrences: many(scheduledPaymentOccurrences),
 }));
 
 export const accountsRelations = relations(accounts, ({ one, many }) => ({
@@ -40,6 +44,12 @@ export const accountsRelations = relations(accounts, ({ one, many }) => ({
   }),
   transactions: many(transactions, { relationName: "account" }),
   incomingTransfers: many(transactions, { relationName: "transferAccount" }),
+  scheduledPayments: many(scheduledPayments, {
+    relationName: "scheduledPaymentAccount",
+  }),
+  scheduledTransfers: many(scheduledPayments, {
+    relationName: "scheduledPaymentTransferAccount",
+  }),
 }));
 
 export const categoriesRelations = relations(categories, ({ one, many }) => ({
@@ -54,6 +64,7 @@ export const categoriesRelations = relations(categories, ({ one, many }) => ({
   }),
   children: many(categories, { relationName: "categoryParent" }),
   transactions: many(transactions),
+  scheduledPayments: many(scheduledPayments),
 }));
 
 export const envelopeGroupsRelations = relations(
@@ -79,6 +90,7 @@ export const envelopesRelations = relations(envelopes, ({ one, many }) => ({
   transactions: many(transactions),
   allocationsFrom: many(budgetAllocations, { relationName: "fromEnvelope" }),
   allocationsTo: many(budgetAllocations, { relationName: "toEnvelope" }),
+  scheduledPayments: many(scheduledPayments),
 }));
 
 export const transactionsRelations = relations(transactions, ({ one }) => ({
@@ -104,6 +116,10 @@ export const transactionsRelations = relations(transactions, ({ one }) => ({
     fields: [transactions.envelopeId],
     references: [envelopes.id],
   }),
+  scheduledOccurrence: one(scheduledPaymentOccurrences, {
+    fields: [transactions.id],
+    references: [scheduledPaymentOccurrences.transactionId],
+  }),
 }));
 
 export const budgetAllocationsRelations = relations(
@@ -122,6 +138,53 @@ export const budgetAllocationsRelations = relations(
       fields: [budgetAllocations.toEnvelopeId],
       references: [envelopes.id],
       relationName: "toEnvelope",
+    }),
+  }),
+);
+
+export const scheduledPaymentsRelations = relations(
+  scheduledPayments,
+  ({ one, many }) => ({
+    user: one(authUsers, {
+      fields: [scheduledPayments.userId],
+      references: [authUsers.id],
+    }),
+    account: one(accounts, {
+      fields: [scheduledPayments.accountId],
+      references: [accounts.id],
+      relationName: "scheduledPaymentAccount",
+    }),
+    transferAccount: one(accounts, {
+      fields: [scheduledPayments.transferAccountId],
+      references: [accounts.id],
+      relationName: "scheduledPaymentTransferAccount",
+    }),
+    category: one(categories, {
+      fields: [scheduledPayments.categoryId],
+      references: [categories.id],
+    }),
+    envelope: one(envelopes, {
+      fields: [scheduledPayments.envelopeId],
+      references: [envelopes.id],
+    }),
+    occurrences: many(scheduledPaymentOccurrences),
+  }),
+);
+
+export const scheduledPaymentOccurrencesRelations = relations(
+  scheduledPaymentOccurrences,
+  ({ one }) => ({
+    user: one(authUsers, {
+      fields: [scheduledPaymentOccurrences.userId],
+      references: [authUsers.id],
+    }),
+    scheduledPayment: one(scheduledPayments, {
+      fields: [scheduledPaymentOccurrences.scheduledPaymentId],
+      references: [scheduledPayments.id],
+    }),
+    transaction: one(transactions, {
+      fields: [scheduledPaymentOccurrences.transactionId],
+      references: [transactions.id],
     }),
   }),
 );

@@ -1,6 +1,7 @@
 export * from "./errors.js";
 export * from "./schemas.js";
 export * from "./period.js";
+export * from "./recurrence.js";
 export * from "./services/account.service.js";
 export * from "./services/category.service.js";
 export * from "./services/envelope.service.js";
@@ -9,3 +10,4 @@ export * from "./services/allocation.service.js";
 export * from "./services/budget-query.service.js";
 export * from "./services/analytics.service.js";
 export * from "./services/settings.service.js";
+export * from "./services/scheduled-payment.service.js";
