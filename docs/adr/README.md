@@ -11,6 +11,7 @@ This directory documents significant architectural decisions for Envel v2.
 | [0003](0003-rls-multi-tenancy.md)                | Single-Schema Multi-Tenancy with PostgreSQL RLS     | Accepted |
 | [0004](0004-modular-monolith-hono-mcp.md)        | Modular Monolith with Hono, REST, and MCP           | Accepted |
 | [0005](0005-vite-tanstack-web-client.md)         | Vite + React 19 + TanStack Web Client               | Accepted |
+| [0006](0006-mcp-code-mode.md)                    | MCP Code Mode (`search` + `execute`)                | Accepted |
 
 ## Template
 

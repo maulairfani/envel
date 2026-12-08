@@ -364,7 +364,8 @@ describe("Layer 3: Scheduled payments MCP contract", () => {
     try {
       const tools = await client.listTools();
       const names = tools.tools.map((tool) => tool.name);
-      expect(names).toHaveLength(31);
+      // 31 flat tools + search + execute (code mode is additive by default)
+      expect(names).toHaveLength(33);
       for (const name of [
         "list_scheduled_payments",
         "create_scheduled_payment",

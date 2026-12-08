@@ -26,7 +26,10 @@ export function mountMcpRoutes(
 
   app.all("/mcp", requireMcpAuth(auth, env), async (c) => {
     const userId = c.get("userId");
-    const server = createEnvelMcpServer(db, userId);
+    const server = createEnvelMcpServer(db, userId, {
+      mode: env.MCP_MODE,
+      databaseUrl: env.DATABASE_URL,
+    });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });
