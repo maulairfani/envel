@@ -1,0 +1,11 @@
+HANDOFF
+project: envel
+branch: maulairfani/34-goals
+sha: 002312522556f343cee29274e82e77c2baca08c1
+files: AGENTS.md, apps/api/src/__tests__/goals.contract.test.ts, apps/api/src/__tests__/scheduled-payments.contract.test.ts, apps/api/src/mcp/server.ts, apps/api/src/routes/v1/goals.ts, apps/api/src/routes/v1/index.ts, docs/architecture.md, docs/database.md, packages/contracts/src/dtos.ts, packages/contracts/src/schemas.ts, packages/core/src/__tests__/goals.integration.test.ts, packages/core/src/index.ts, packages/core/src/services/budget-query.service.ts, packages/core/src/services/envelope.service.ts, packages/core/src/services/goal.service.ts, packages/db/drizzle/0003_goals.sql, packages/db/drizzle/meta/_journal.json, packages/db/src/schema/domain.ts, packages/db/src/schema/index.ts
+TEST:
+- pnpm check, pnpm typecheck, pnpm test (11 files / 92 tests) on the VM; re-run on owner laptop
+- goals integration: budget totals byte-identical for create/update/archive; Savings group creation; copied name/target/notes/date; assigned=0; replay same envelope id; name suffix; cumulative progress; archived converted goal leaves envelope; deleted envelope -> ConflictError; RLS isolation; workspace goals + ZBB unchanged
+- goals contract: REST create/list/convert/progress/replay/patch/archive; workspace invariant; 6 MCP tools registered; MCP convert replay same envelope id
+- apply `0003_goals.sql` to the dev database if it has not been migrated yet
+RISK: conversion uses `ON CONFLICT DO NOTHING` + suffix loop rather than catching 23505 (postgres-js surfaces caught statement errors at commit); concurrent converts serialise on the goal row lock, but concurrent conversions of two different goals with the same name could produce adjacent suffixes. Existing `scheduled-payments.contract.test.ts` tool count updated 25 -> 31.
