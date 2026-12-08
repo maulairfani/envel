@@ -8,6 +8,7 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
   API_PORT: z.coerce.number().int().positive().default(3000),
   WEB_ORIGIN: z.string().default("http://localhost:5173"),
+  MCP_MODE: z.enum(["code", "tools", "both"]).default("both"),
 });
 
 export type Env = z.infer<typeof envSchema>;

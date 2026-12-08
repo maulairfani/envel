@@ -84,6 +84,26 @@ import {
   dateStringSchema,
 } from "@envel/core";
 import { withUserContext, type Db, type DbTx } from "@envel/db";
+import {
+  CODE_MODE_ERROR_CODES,
+  EXECUTE_TOOL_DEFINITION,
+  SEARCH_TOOL_DEFINITION,
+  executeCode,
+  searchRegistry,
+  toExecutionError,
+  type ExecuteCodeResult,
+} from "@envel/codemode";
+
+export type McpMode = "code" | "tools" | "both";
+
+export interface CreateEnvelMcpServerOptions {
+  /** Which tool surface to expose. Defaults to `both` for rollout safety. */
+  mode?: McpMode;
+  /** App-role connection string handed to the code-mode sandbox. */
+  databaseUrl?: string;
+  /** Default execute timeout in milliseconds. */
+  codeTimeoutMs?: number;
+}
 
 async function runTool<T>(
   db: Db,
@@ -143,12 +163,31 @@ async function runTool<T>(
   }
 }
 
-export function createEnvelMcpServer(db: Db, userId: string): McpServer {
+export function createEnvelMcpServer(
+  db: Db,
+  userId: string,
+  options: CreateEnvelMcpServerOptions = {},
+): McpServer {
+  const mode = options.mode ?? "both";
   const server = new McpServer({
     name: "envel",
     version: "0.1.0",
   });
 
+  if (mode !== "code") {
+    registerFlatTools(server, db, userId);
+  }
+  if (mode !== "tools") {
+    registerCodeModeTools(server, userId, {
+      databaseUrl: options.databaseUrl ?? process.env.DATABASE_URL,
+      timeoutMs: options.codeTimeoutMs,
+    });
+  }
+
+  return server;
+}
+
+function registerFlatTools(server: McpServer, db: Db, userId: string): void {
   // 1. get_workspace
   server.tool(
     "get_workspace",
@@ -709,6 +748,80 @@ export function createEnvelMcpServer(db: Db, userId: string): McpServer {
     },
     async ({ id }) => runTool(db, userId, (tx) => getGoalProgress(tx, id)),
   );
+}
 
-  return server;
+function toolText(value: unknown): {
+  content: Array<{ type: "text"; text: string }>;
+} {
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(value, null, 2),
+      },
+    ],
+  };
+}
+
+function registerCodeModeTools(
+  server: McpServer,
+  userId: string,
+  options: { databaseUrl?: string; timeoutMs?: number },
+): void {
+  server.tool(
+    SEARCH_TOOL_DEFINITION.name,
+    SEARCH_TOOL_DEFINITION.description,
+    SEARCH_TOOL_DEFINITION.inputShape,
+    async ({ query, kind, limit }) =>
+      toolText(searchRegistry({ query, kind, limit })),
+  );
+
+  server.tool(
+    EXECUTE_TOOL_DEFINITION.name,
+    EXECUTE_TOOL_DEFINITION.description,
+    EXECUTE_TOOL_DEFINITION.inputShape,
+    async ({ code, dryRun, timeoutMs }) => {
+      const databaseUrl = options.databaseUrl;
+      if (!databaseUrl) {
+        const result: ExecuteCodeResult = {
+          ok: false,
+          ops: [],
+          logs: [],
+          warnings: [],
+          dryRun: dryRun === true,
+          durationMs: 0,
+          error: {
+            code: CODE_MODE_ERROR_CODES.configuration,
+            message: "Code mode is not configured: DATABASE_URL is unavailable",
+          },
+        };
+        return { isError: true, ...toolText(result) };
+      }
+
+      try {
+        const result = await executeCode({
+          databaseUrl,
+          userId,
+          code,
+          dryRun,
+          timeoutMs: timeoutMs ?? options.timeoutMs,
+        });
+        return {
+          isError: !result.ok,
+          ...toolText(result),
+        };
+      } catch (error) {
+        const result: ExecuteCodeResult = {
+          ok: false,
+          ops: [],
+          logs: [],
+          warnings: [],
+          dryRun: dryRun === true,
+          durationMs: 0,
+          error: toExecutionError(error),
+        };
+        return { isError: true, ...toolText(result) };
+      }
+    },
+  );
 }

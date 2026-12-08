@@ -185,7 +185,15 @@ Designed for the upcoming Web Dashboard and programmatic access. All endpoints r
 
 ### 7.2 MCP Server (`/mcp`)
 
-Streamable HTTP MCP endpoint authenticated via Better Auth OAuth 2.1 access tokens. Tools directly invoke `packages/core` services:
+Streamable HTTP MCP endpoint authenticated via Better Auth OAuth 2.1 access tokens. `MCP_MODE` selects the tool surface:
+
+| Mode             | Registered tools                     |
+| ---------------- | ------------------------------------ |
+| `both` (default) | 31 flat tools + `search` + `execute` |
+| `tools`          | 31 flat tools only                   |
+| `code`           | `search` + `execute` only            |
+
+Flat tools directly invoke `packages/core` services:
 
 - **Workspace & Inspection:** `get_workspace`, `get_category_analytics`
 - **Transactions:** `list_transactions`, `record_expense`, `record_income`, `record_transfer`, `update_transaction`, `delete_transaction`
@@ -196,6 +204,15 @@ Streamable HTTP MCP endpoint authenticated via Better Auth OAuth 2.1 access toke
 - **Goals (Outside the Budget):** `list_goals`, `create_goal`, `update_goal`, `archive_goal`, `convert_goal_to_envelope`, `get_goal_progress`
   - Goals hold no money and never change workspace totals. `convert_goal_to_envelope` is one-way and idempotent; a replay returns the same envelope. `get_goal_progress` reports `available`/`progressRatio` as `null` for plain goals and derives them from the converted envelope's cumulative balance otherwise.
 - **Master Data:** `manage_account`, `manage_category`, `manage_envelope_group`, `manage_envelope`
+
+#### Code mode (`packages/codemode`)
+
+- `search({ query?, kind?, limit? })` returns ranked registry entries (`path`, `signature`, `description`, `example`, `mutates`, compact `params`). Exact path > prefix > path substring > namespace > description > signature. An empty query returns the full compact index, so one call can cache the API surface. Default limit 10, max 50; the two tool schemas stay small instead of embedding every method.
+- `execute({ code, dryRun?, timeoutMs? })` runs a short TypeScript script (types stripped syntactically, no type checking) in a separate short-lived child process. The script sees only `envel`, a captured `console`, and standard JavaScript intrinsics. Each `envel.<namespace>.<method>(...)` call is validated with its Zod schema and executed inside **one** `withUserContext` transaction under the `envel_app` role, so RLS scopes rows to the caller. An uncaught throw rolls the transaction back; a script-level `try/catch` may intentionally continue and commit partial work.
+- **Output.** `{ ok, result, ops, logs, warnings, zbb, dryRun }`. The op log is capped at 200 entries (args/result previews truncated); console output at 200 lines / 8 KB; `result` at 256 KB. After mutating work, `getZbbInvariantAudit` runs in the same transaction and returns `zbb: { balanced, discrepancy }`; a discrepancy adds a warning rather than an implicit rollback.
+- **Dry run.** `dryRun: true` performs the writes, computes the result and ZBB, then rolls back through a transaction sentinel and returns the result with `dryRun: true`.
+- **Sandbox.** `node:vm` realm with no `process`, `require`, `fetch`, `Buffer`, timers, filesystem, or dynamic-import callback; code generation from strings is disabled and the realm uses a null-prototype global. The child is spawned with the app-role `DATABASE_URL` only and Node `--permission` (read-only runner/deps, no fs write, no child/worker/addon), a 128 MB heap cap, and a 5 s default wall-clock timeout (10 s max). Killing the child drops the connection and PostgreSQL rolls back. `node:vm` is not a hardened security boundary; see [ADR 0006](adr/0006-mcp-code-mode.md) for the explicit limits (notably: the permission model does not gate network).
+- **Registry paths.** `workspace.*`, `accounts.*`, `categories.*`, `envelopeGroups.*`, `envelopes.*`, `budget.*`, `transactions.*`, `analytics.*`, `settings.*`, `scheduled.*`, `goals.*` (54 paths). `PUBLIC_OPERATIONS` is the explicit parity list asserted by tests.
 
 ### 7.3 Auth Endpoints (`/api/auth/*` & `/.well-known/*`)
 
@@ -216,6 +233,7 @@ envel/
 ├── packages/
 │   ├── contracts/              # Shared Zod schemas and API/domain contracts
 │   ├── db/                     # Drizzle schema (auth + domain), SQL migrations, RLS helper
+│   ├── codemode/               # MCP code-mode registry, search, sandbox runner
 │   └── core/                   # Domain services, ZBB query builders, Zod schemas
 ├── docs/
 │   ├── adr/                    # Architecture Decision Records
