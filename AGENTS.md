@@ -8,11 +8,12 @@
 ## Domain & Architecture Invariants
 
 1. **3-Axis Decoupling (`Account × Category × Envelope`):** Keep `categories` and `envelopes` completely decoupled — never add foreign keys or structural links between them.
-2. **Transaction Rules (3 types only: `expense`, `income`, `transfer`):**
-   - `expense`: requires `category_id` (`kind = 'expense'`) and `envelope_id`; `transfer_account_id` must be `NULL`.
-   - `income`: flows into Ready to Assign (RTA); `envelope_id = NULL`, optional `category_id` (`kind = 'income'`).
-   - `transfer`: account-to-account only (`transfer_account_id <> account_id`); `category_id = NULL`, `envelope_id = NULL`.
-3. **Scheduled Payments Are Plans, Not a Fourth Type:** `scheduled_payments` never touch balances/RTA/envelope `available`; posting an occurrence explicitly creates one `expense`/`income`/`transfer` through the existing transaction services. Archived plans cannot be posted.
+2. **Transaction Rules (4 types: `expense`, `income`, `transfer`, `adjustment`):**
+   - `expense`: requires `category_id` (`kind = 'expense'`) and `envelope_id`; `transfer_account_id = NULL`, `adjustment_direction = NULL`.
+   - `income`: flows into Ready to Assign (RTA); `envelope_id = NULL`, optional `category_id` (`kind = 'income'`), `adjustment_direction = NULL`.
+   - `transfer`: account-to-account only (`transfer_account_id <> account_id`); `category_id = NULL`, `envelope_id = NULL`, `adjustment_direction = NULL`.
+   - `adjustment`: RTA-direct account reconciliation ([ADR 0007](docs/adr/0007-rta-direct-balance-adjustments.md)); requires `adjustment_direction` (`'inflow' | 'outflow'`); `category_id = NULL`, `envelope_id = NULL`, `transfer_account_id = NULL`; excluded from spending/income analytics.
+3. **Scheduled Payments Are Plans, Not an Adjustment or Extra Type:** `scheduled_payments` only allow `expense`/`income`/`transfer` and never touch balances/RTA/envelope `available`; posting an occurrence explicitly creates one `expense`/`income`/`transfer` through the existing transaction services. Archived plans cannot be posted.
 4. **Ledger-Derived ZBB & Pure Rollover:** Never store mutable `balance` or `carryover` columns. Maintain the invariant `SUM(Account Balances) == RTA + SUM(Envelope Available)`.
 5. **Multi-Tenancy (Single Schema + PostgreSQL RLS):** Run all domain queries inside `withUserContext(db, userId, ...)` using the non-superuser `envel_app` runtime role. Better Auth tables use the `auth_` prefix (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_oauth_*`).
 6. **Money Representation:** Store and compute amounts as positive integer minor units (`BIGINT`, whole IDR by default). Parse `postgres-js` `BIGINT` strings with `Number(...)`.

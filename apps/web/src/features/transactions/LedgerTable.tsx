@@ -109,7 +109,9 @@ export function LedgerTable({
                         {tx.payee ||
                           (tx.type === "transfer"
                             ? "Account Transfer"
-                            : "Untitled")}
+                            : tx.type === "adjustment"
+                              ? "Balance Adjustment"
+                              : "Untitled")}
                       </div>
                       {tx.memo && (
                         <div className="text-[12px] text-[var(--text-muted)] truncate max-w-[260px]">
@@ -127,6 +129,8 @@ export function LedgerTable({
                         </span>
                       ) : tx.type === "transfer" ? (
                         <Badge variant="neutral">Transfer</Badge>
+                      ) : tx.type === "adjustment" ? (
+                        <Badge variant="neutral">Adjustment</Badge>
                       ) : (
                         <span className="text-[var(--text-muted)]">—</span>
                       )}
@@ -140,7 +144,7 @@ export function LedgerTable({
                           />
                           {env.name}
                         </span>
-                      ) : tx.type === "income" ? (
+                      ) : tx.type === "income" || tx.type === "adjustment" ? (
                         <span className="text-[var(--text-muted)]">
                           Ready to Assign
                         </span>
@@ -149,11 +153,15 @@ export function LedgerTable({
                       )}
                     </td>
                     <td className="px-3.5 py-2.5 text-[13px] text-right whitespace-nowrap align-middle">
-                      {tx.type === "income" ? (
+                      {tx.type === "income" ||
+                      (tx.type === "adjustment" &&
+                        tx.adjustmentDirection === "inflow") ? (
                         <span className="amount mono font-semibold text-[var(--positive)]">
                           {formatIDR(tx.amount, { signed: true })}
                         </span>
-                      ) : tx.type === "expense" ? (
+                      ) : tx.type === "expense" ||
+                        (tx.type === "adjustment" &&
+                          tx.adjustmentDirection === "outflow") ? (
                         <span className="amount mono font-medium text-[var(--text-primary)]">
                           {formatIDR(-tx.amount)}
                         </span>

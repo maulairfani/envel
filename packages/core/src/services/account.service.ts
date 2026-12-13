@@ -1,7 +1,12 @@
 import { asc, eq, or, sql } from "drizzle-orm";
+import type { AdjustAccountBalanceResultDto } from "@envel/contracts";
 import { accounts, transactions, type DbTx } from "@envel/db";
-import { ConflictError, NotFoundError } from "../errors.js";
-import type { CreateAccountInput, UpdateAccountInput } from "../schemas.js";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.js";
+import type {
+  AdjustAccountBalanceInput,
+  CreateAccountInput,
+  UpdateAccountInput,
+} from "../schemas.js";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -119,4 +124,82 @@ export async function deleteAccount(tx: DbTx, id: string) {
     .returning();
 
   return deleted!;
+}
+
+export async function adjustAccountBalance(
+  tx: DbTx,
+  userId: string,
+  accountId: string,
+  input: AdjustAccountBalanceInput,
+): Promise<AdjustAccountBalanceResultDto> {
+  // Lock the account row so concurrent balance adjustments cannot race on delta.
+  const lockedRows = await tx.execute<{ id: string; is_archived: boolean }>(
+    sql`SELECT id, is_archived FROM accounts WHERE id = ${accountId} FOR UPDATE`,
+  );
+  const account = lockedRows[0];
+  if (!account) {
+    throw new NotFoundError(`Account ${accountId} not found`);
+  }
+  if (account.is_archived) {
+    throw new ValidationError(`Account ${accountId} is archived`);
+  }
+
+  const balanceRows = await tx.execute<{ balance: string | number }>(sql`
+    SELECT COALESCE(SUM(
+      CASE
+        WHEN type = 'income'     AND account_id = ${accountId}                                     THEN  amount
+        WHEN type = 'expense'    AND account_id = ${accountId}                                     THEN -amount
+        WHEN type = 'transfer'   AND account_id = ${accountId}                                     THEN -amount
+        WHEN type = 'transfer'   AND transfer_account_id = ${accountId}                            THEN  amount
+        WHEN type = 'adjustment' AND account_id = ${accountId} AND adjustment_direction = 'inflow'  THEN  amount
+        WHEN type = 'adjustment' AND account_id = ${accountId} AND adjustment_direction = 'outflow' THEN -amount
+        ELSE 0
+      END
+    ), 0)::BIGINT AS balance
+    FROM transactions
+    WHERE account_id = ${accountId} OR transfer_account_id = ${accountId}
+  `);
+
+  const previousBalance = balanceRows[0] ? Number(balanceRows[0].balance) : 0;
+  const delta = input.targetBalance - previousBalance;
+
+  if (delta === 0) {
+    return {
+      accountId,
+      previousBalance,
+      targetBalance: input.targetBalance,
+      delta: 0,
+      adjusted: false,
+      transaction: null,
+    };
+  }
+
+  const direction = delta > 0 ? "inflow" : "outflow";
+  const amount = Math.abs(delta);
+
+  const [created] = await tx
+    .insert(transactions)
+    .values({
+      userId,
+      accountId,
+      type: "adjustment",
+      adjustmentDirection: direction,
+      amount,
+      occurredDate: input.occurredDate ?? todayIso(),
+      categoryId: null,
+      envelopeId: null,
+      transferAccountId: null,
+      payee: input.payee !== undefined ? input.payee : "Balance Adjustment",
+      memo: input.memo ?? null,
+    })
+    .returning();
+
+  return {
+    accountId,
+    previousBalance,
+    targetBalance: input.targetBalance,
+    delta,
+    adjusted: true,
+    transaction: created!,
+  };
 }

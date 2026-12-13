@@ -87,6 +87,7 @@ export function FilterBar({
           <option value="expense">Expense</option>
           <option value="income">Income</option>
           <option value="transfer">Transfer</option>
+          <option value="adjustment">Adjustment</option>
         </Select>
 
         <Select

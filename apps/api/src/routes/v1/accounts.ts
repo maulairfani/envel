@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import {
+  adjustAccountBalance,
+  adjustAccountBalanceSchema,
   archiveAccount,
   createAccount,
   createAccountSchema,
@@ -44,6 +46,16 @@ export function createAccountRoutes(db: Db) {
     const body = updateAccountSchema.parse(await c.req.json());
     const data = await withUserContext(db, userId, (tx) =>
       updateAccount(tx, id, body),
+    );
+    return c.json({ data });
+  });
+
+  app.post("/:id/adjust-balance", async (c) => {
+    const userId = c.get("userId");
+    const id = uuidSchema.parse(c.req.param("id"));
+    const body = adjustAccountBalanceSchema.parse(await c.req.json());
+    const data = await withUserContext(db, userId, (tx) =>
+      adjustAccountBalance(tx, userId, id, body),
     );
     return c.json({ data });
   });

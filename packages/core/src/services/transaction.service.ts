@@ -267,6 +267,16 @@ export async function updateTransaction(
       );
     }
     await assertActiveAccount(tx, nextTransferAccountId, "Destination account");
+  } else if (existing.type === "adjustment") {
+    if (
+      nextCategoryId !== null ||
+      nextEnvelopeId !== null ||
+      nextTransferAccountId !== null
+    ) {
+      throw new ValidationError(
+        "Adjustment transactions must not have categoryId, envelopeId, or transferAccountId",
+      );
+    }
   }
 
   const [updated] = await tx

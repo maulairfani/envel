@@ -35,6 +35,7 @@ const VALID_TX_TYPES = new Set<TransactionType>([
   "expense",
   "income",
   "transfer",
+  "adjustment",
 ]);
 const VALID_SETTINGS_TABS = new Set<SettingsTab>([
   "general",

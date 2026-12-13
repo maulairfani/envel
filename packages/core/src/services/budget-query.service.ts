@@ -59,10 +59,12 @@ export async function getAccountBalances(
       a.is_archived,
       COALESCE(SUM(
         CASE
-          WHEN t.type = 'income'   AND t.account_id = a.id          THEN  t.amount
-          WHEN t.type = 'expense'  AND t.account_id = a.id          THEN -t.amount
-          WHEN t.type = 'transfer' AND t.account_id = a.id          THEN -t.amount
-          WHEN t.type = 'transfer' AND t.transfer_account_id = a.id THEN  t.amount
+          WHEN t.type = 'income'     AND t.account_id = a.id                                     THEN  t.amount
+          WHEN t.type = 'expense'    AND t.account_id = a.id                                     THEN -t.amount
+          WHEN t.type = 'transfer'   AND t.account_id = a.id                                     THEN -t.amount
+          WHEN t.type = 'transfer'   AND t.transfer_account_id = a.id                            THEN  t.amount
+          WHEN t.type = 'adjustment' AND t.account_id = a.id AND t.adjustment_direction = 'inflow'  THEN  t.amount
+          WHEN t.type = 'adjustment' AND t.account_id = a.id AND t.adjustment_direction = 'outflow' THEN -t.amount
           ELSE 0
         END
       ), 0)::BIGINT AS balance
@@ -197,7 +199,17 @@ export async function getMonthlyEnvelopeSummary(
 export async function getReadyToAssign(tx: DbTx): Promise<number> {
   const rows = await tx.execute<{ ready_to_assign: string | number }>(sql`
     SELECT (
-      COALESCE((SELECT SUM(amount) FROM transactions WHERE type = 'income'), 0)
+      COALESCE((
+        SELECT SUM(
+          CASE
+            WHEN type = 'income' THEN amount
+            WHEN type = 'adjustment' AND adjustment_direction = 'inflow'  THEN  amount
+            WHEN type = 'adjustment' AND adjustment_direction = 'outflow' THEN -amount
+            ELSE 0
+          END
+        )
+        FROM transactions
+      ), 0)
       - COALESCE((
         SELECT SUM(
           CASE
@@ -230,6 +242,8 @@ export async function getZbbInvariantAudit(
         CASE
           WHEN type = 'income'  THEN  amount
           WHEN type = 'expense' THEN -amount
+          WHEN type = 'adjustment' AND adjustment_direction = 'inflow'  THEN  amount
+          WHEN type = 'adjustment' AND adjustment_direction = 'outflow' THEN -amount
           ELSE 0
         END
       ), 0)::BIGINT AS total_cash
@@ -237,7 +251,17 @@ export async function getZbbInvariantAudit(
     ),
     rta AS (
       SELECT (
-        COALESCE((SELECT SUM(amount) FROM transactions WHERE type = 'income'), 0)
+        COALESCE((
+          SELECT SUM(
+            CASE
+              WHEN type = 'income' THEN amount
+              WHEN type = 'adjustment' AND adjustment_direction = 'inflow'  THEN  amount
+              WHEN type = 'adjustment' AND adjustment_direction = 'outflow' THEN -amount
+              ELSE 0
+            END
+          )
+          FROM transactions
+        ), 0)
         - COALESCE((
           SELECT SUM(
             CASE

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adjustAccountBalanceSchema,
   assignToEnvelopeSchema,
   createEnvelopeSchema,
   moveBetweenEnvelopesSchema,
@@ -9,6 +10,7 @@ import {
   recordExpenseSchema,
   recordIncomeSchema,
   recordTransferSchema,
+  scheduledPaymentTypeSchema,
   transactionTypeSchema,
   withdrawToRtaSchema,
 } from "../schemas.js";
@@ -132,11 +134,34 @@ describe("envelope target consistency", () => {
 });
 
 describe("3-axis transaction schemas", () => {
-  it("rejects unknown transaction types like refund", () => {
+  it("rejects unknown transaction types like refund and supports adjustment", () => {
     expect(transactionTypeSchema.safeParse("refund").success).toBe(false);
     expect(transactionTypeSchema.safeParse("expense").success).toBe(true);
     expect(transactionTypeSchema.safeParse("income").success).toBe(true);
     expect(transactionTypeSchema.safeParse("transfer").success).toBe(true);
+    expect(transactionTypeSchema.safeParse("adjustment").success).toBe(true);
+    expect(scheduledPaymentTypeSchema.safeParse("adjustment").success).toBe(
+      false,
+    );
+  });
+
+  it("adjustAccountBalanceSchema accepts positive, zero, and negative integers", () => {
+    expect(
+      adjustAccountBalanceSchema.safeParse({ targetBalance: 500_000 }).success,
+    ).toBe(true);
+    expect(
+      adjustAccountBalanceSchema.safeParse({ targetBalance: 0 }).success,
+    ).toBe(true);
+    expect(
+      adjustAccountBalanceSchema.safeParse({
+        targetBalance: -25_000,
+        occurredDate: "2026-11-15",
+        memo: "Overdraft",
+      }).success,
+    ).toBe(true);
+    expect(
+      adjustAccountBalanceSchema.safeParse({ targetBalance: 12.5 }).success,
+    ).toBe(false);
   });
 
   it("recordExpenseSchema requires categoryId and envelopeId", () => {

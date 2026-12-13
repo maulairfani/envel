@@ -148,7 +148,7 @@ export function TransactionModal({
   ]);
 
   const filteredCategories = React.useMemo(() => {
-    if (type === "transfer") return [];
+    if (type === "transfer" || type === "adjustment") return [];
     return categories.filter(
       (c) =>
         c.kind === type &&
@@ -215,19 +215,26 @@ export function TransactionModal({
                 envelopeId: null,
                 payee: null,
               }
-            : type === "income"
+            : type === "adjustment"
               ? {
-                  categoryId: categoryId || null,
+                  categoryId: null,
                   envelopeId: null,
                   transferAccountId: null,
                   payee: payee.trim() ? payee.trim() : null,
                 }
-              : {
-                  categoryId: categoryId || null,
-                  envelopeId: envelopeId || null,
-                  transferAccountId: null,
-                  payee: payee.trim() ? payee.trim() : null,
-                }),
+              : type === "income"
+                ? {
+                    categoryId: categoryId || null,
+                    envelopeId: null,
+                    transferAccountId: null,
+                    payee: payee.trim() ? payee.trim() : null,
+                  }
+                : {
+                    categoryId: categoryId || null,
+                    envelopeId: envelopeId || null,
+                    transferAccountId: null,
+                    payee: payee.trim() ? payee.trim() : null,
+                  }),
         });
 
         return apiFetch<TransactionDto>(`/transactions/${transaction.id}`, {
@@ -342,24 +349,34 @@ export function TransactionModal({
           <DialogBody>
             <div>
               <Label>Type</Label>
-              <div
-                className={
-                  isEditing ? "pointer-events-none opacity-60" : undefined
-                }
-                aria-disabled={isEditing || undefined}
-              >
-                <SegmentedControl
-                  options={TYPE_OPTIONS}
-                  value={type}
-                  onChange={(next) => {
-                    if (isEditing) return;
-                    setType(next);
-                    setCategoryId("");
-                    if (next !== "expense") setEnvelopeId("");
-                    setFormError(null);
-                  }}
-                />
-              </div>
+              {type === "adjustment" ? (
+                <div className="rounded-md border border-[var(--border)] bg-[var(--bg-well)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                  Balance Adjustment (
+                  {transaction?.adjustmentDirection === "outflow"
+                    ? "Outflow from RTA"
+                    : "Inflow to RTA"}
+                  )
+                </div>
+              ) : (
+                <div
+                  className={
+                    isEditing ? "pointer-events-none opacity-60" : undefined
+                  }
+                  aria-disabled={isEditing || undefined}
+                >
+                  <SegmentedControl
+                    options={TYPE_OPTIONS}
+                    value={type}
+                    onChange={(next) => {
+                      if (isEditing) return;
+                      setType(next);
+                      setCategoryId("");
+                      if (next !== "expense") setEnvelopeId("");
+                      setFormError(null);
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -435,7 +452,7 @@ export function TransactionModal({
               )}
             </div>
 
-            {type !== "transfer" && (
+            {type !== "transfer" && type !== "adjustment" && (
               <div>
                 <Label htmlFor="tx-category">
                   Category{type === "income" ? " (optional)" : ""}

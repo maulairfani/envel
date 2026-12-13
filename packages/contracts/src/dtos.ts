@@ -1,9 +1,11 @@
 import type {
   AccountType,
+  AdjustmentDirection,
   CategoryKind,
   GoalStatus,
   Recurrence,
   ScheduledOccurrenceStatus,
+  ScheduledPaymentType,
   TargetType,
   TransactionType,
 } from "./schemas.js";
@@ -125,12 +127,22 @@ export interface TransactionDto {
   categoryId: string | null;
   envelopeId: string | null;
   type: TransactionType;
+  adjustmentDirection: AdjustmentDirection | null;
   amount: number;
   occurredDate: string;
   payee: string | null;
   memo: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
+}
+
+export interface AdjustAccountBalanceResultDto {
+  accountId: string;
+  previousBalance: number;
+  targetBalance: number;
+  delta: number;
+  adjusted: boolean;
+  transaction: TransactionDto | null;
 }
 
 export interface TransactionListDto {
@@ -154,7 +166,7 @@ export interface ScheduledPaymentDto {
   userId: string;
   name: string;
   payee: string | null;
-  type: TransactionType;
+  type: ScheduledPaymentType;
   amount: number;
   accountId: string;
   categoryId: string | null;
