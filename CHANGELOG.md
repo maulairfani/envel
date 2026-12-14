@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/maulairfani/envel/compare/v0.3.1...v0.3.2) (2026-12-14)
+
+
+### Chores
+
+* **deps:** bump hono from 4.13.23 to 5.0.1 ([#54](https://github.com/maulairfani/envel/issues/54)) ([dee9eb6](https://github.com/maulairfani/envel/commit/dee9eb61ede4af50904bfa613e8c1919adec715c))
+
 ## [0.3.1](https://github.com/maulairfani/envel/compare/v0.3.0...v0.3.1) (2026-12-14)
 
 
