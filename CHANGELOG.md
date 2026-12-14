@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/maulairfani/envel/compare/v0.2.0...v0.3.0) (2026-12-14)
+
+
+### Features
+
+* **accounts:** add YNAB-style RTA-direct balance adjustment ([#44](https://github.com/maulairfani/envel/issues/44)) ([#45](https://github.com/maulairfani/envel/issues/45)) ([27c0d3a](https://github.com/maulairfani/envel/commit/27c0d3a13a80fd5ec813387cf8932dea0932e621))
+
 ## [0.2.0](https://github.com/maulairfani/envel/compare/v0.1.0...v0.2.0) (2026-12-14)
 
 
