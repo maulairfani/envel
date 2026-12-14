@@ -166,7 +166,10 @@ describe("Layer 3: Balance Adjustment REST & MCP contract", () => {
   it("exposes adjust_account_balance in MCP flat tools and accounts.adjustBalance in code mode", async () => {
     const { userId } = await signUpAndSignIn("adj-mcp");
 
-    const server = createEnvelMcpServer(db, userId, { mode: "both" });
+    const server = createEnvelMcpServer(db, userId, {
+      mode: "both",
+      databaseUrl: getTestDatabaseUrl(),
+    });
     const client = new Client({ name: "adj-test", version: "1.0.0" });
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
