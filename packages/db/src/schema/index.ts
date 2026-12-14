@@ -2,8 +2,9 @@ import { relations } from "drizzle-orm";
 import {
   authAccounts,
   authOauthAccessTokens,
-  authOauthApplications,
+  authOauthClients,
   authOauthConsents,
+  authOauthRefreshTokens,
   authSessions,
   authUsers,
 } from "./auth.js";
@@ -25,7 +26,8 @@ export * from "./domain.js";
 export const authUsersRelations = relations(authUsers, ({ many }) => ({
   sessions: many(authSessions),
   authAccounts: many(authAccounts),
-  oauthApplications: many(authOauthApplications),
+  oauthClients: many(authOauthClients),
+  oauthRefreshTokens: many(authOauthRefreshTokens),
   oauthAccessTokens: many(authOauthAccessTokens),
   oauthConsents: many(authOauthConsents),
   accounts: many(accounts),

@@ -51,8 +51,8 @@ export function AuthPage({ mode }: AuthPageProps) {
         toast.success("Signed in");
       }
 
-      if (redirectTarget.startsWith("http")) {
-        window.location.href = redirectTarget;
+      if (redirectTarget.startsWith("http") || redirectTarget.includes("?")) {
+        window.location.assign(redirectTarget);
       } else {
         await navigate({ to: redirectTarget as "/" });
       }

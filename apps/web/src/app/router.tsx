@@ -19,6 +19,7 @@ import type {
 import { AppShell } from "../components/layout/AppShell";
 import { AccountModal } from "../features/accounts";
 import { AuthPage } from "../features/auth/AuthPage";
+import { ConsentPage } from "../features/auth/ConsentPage";
 import { BudgetPage } from "../features/budget";
 import { SettingsPage, type SettingsTab } from "../features/settings";
 import {
@@ -103,6 +104,12 @@ const registerRoute = createRoute({
     return redirectTarget ? { redirect: redirectTarget } : {};
   },
   component: () => <AuthPage mode="register" />,
+});
+
+const consentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/consent",
+  component: () => <ConsentPage />,
 });
 
 interface GlobalModalContextValue {
@@ -339,6 +346,7 @@ function SettingsRouteComponent() {
 const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
+  consentRoute,
   authLayoutRoute.addChildren([budgetRoute, transactionsRoute, settingsRoute]),
 ]);
 
