@@ -127,17 +127,28 @@ async function resolveRunner(): Promise<{
   return { runnerPath: bundle, readPaths: [bundle] };
 }
 
+function databaseHost(databaseUrl: string): string {
+  return new URL(databaseUrl).hostname;
+}
+
 function buildSandboxArgs(
   runnerPath: string,
   readPaths: string[],
   memoryLimitMb: number,
+  databaseUrl: string,
 ): string[] {
-  return [
+  const args = [
     "--permission",
     ...readPaths.map((path) => `--allow-fs-read=${path}`),
-    `--max-old-space-size=${memoryLimitMb}`,
-    runnerPath,
   ];
+  // Node 26 enforces --permission for networking, which blocks the runner's
+  // DNS lookup and connection to PostgreSQL unless the host is allowed.
+  // Older Node versions do not know the flag at all.
+  if (process.allowedNodeEnvironmentFlags.has("--allow-net")) {
+    args.push(`--allow-net=${databaseHost(databaseUrl)}`);
+  }
+  args.push(`--max-old-space-size=${memoryLimitMb}`, runnerPath);
+  return args;
 }
 
 function extractResult(stdout: string): ExecuteCodeResult | undefined {
@@ -182,7 +193,12 @@ export async function executeCode(
   return new Promise<ExecuteCodeResult>((resolveResult) => {
     const child = spawn(
       process.execPath,
-      buildSandboxArgs(runnerPath, readPaths, memoryLimitMb),
+      buildSandboxArgs(
+        runnerPath,
+        readPaths,
+        memoryLimitMb,
+        options.databaseUrl,
+      ),
       {
         env: buildSandboxEnv(options.databaseUrl),
         stdio: ["pipe", "pipe", "pipe"],
