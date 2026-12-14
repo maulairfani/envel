@@ -9,18 +9,28 @@ function defOf(schema: z.ZodTypeAny): Record<string, unknown> {
   return schema._def as unknown as Record<string, unknown>;
 }
 
+/** Normalized kind from zod v4 (`def.type`) or v3 (`def.typeName`). */
+function kindOf(def: Record<string, unknown>): string | undefined {
+  if (typeof def.type === "string") {
+    return def.type;
+  }
+  if (typeof def.typeName === "string" && def.typeName.startsWith("Zod")) {
+    return def.typeName.slice(3).toLowerCase();
+  }
+  return undefined;
+}
+
 function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
   let current = schema;
   for (;;) {
     const def = defOf(current);
-    if (def.typeName === "ZodEffects" && def.schema instanceof z.ZodType) {
+    const kind = kindOf(def);
+    if (kind === "effects" && def.schema instanceof z.ZodType) {
       current = def.schema;
       continue;
     }
     if (
-      (def.typeName === "ZodOptional" ||
-        def.typeName === "ZodNullable" ||
-        def.typeName === "ZodDefault") &&
+      (kind === "optional" || kind === "nullable" || kind === "default") &&
       def.innerType instanceof z.ZodType
     ) {
       current = def.innerType;
@@ -33,24 +43,32 @@ function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
 /** Compact, human-readable type string for search results. */
 export function zodTypeToString(schema: z.ZodTypeAny): string {
   const def = defOf(schema);
-  switch (def.typeName) {
-    case "ZodString":
+  switch (kindOf(def)) {
+    case "string":
       return "string";
-    case "ZodNumber":
+    case "number":
       return "number";
-    case "ZodBoolean":
+    case "boolean":
       return "boolean";
-    case "ZodBigInt":
+    case "bigint":
       return "bigint";
-    case "ZodDate":
+    case "date":
       return "Date";
-    case "ZodLiteral":
-      return JSON.stringify(def.value);
-    case "ZodEnum":
-      return (def.values as string[]).map((value) => `"${value}"`).join(" | ");
-    case "ZodArray":
-      return `${zodTypeToString(def.type as z.ZodTypeAny)}[]`;
-    case "ZodObject": {
+    case "literal": {
+      const value = Array.isArray(def.values) ? def.values[0] : def.value;
+      return JSON.stringify(value);
+    }
+    case "enum": {
+      const values = Array.isArray(def.values)
+        ? def.values
+        : Object.values((def.entries as Record<string, unknown>) ?? {});
+      return values.map((value) => `"${value}"`).join(" | ");
+    }
+    case "array": {
+      const element = (def.element ?? def.type) as z.ZodTypeAny;
+      return `${zodTypeToString(element)}[]`;
+    }
+    case "object": {
       const shape = (schema as z.ZodObject<z.ZodRawShape>).shape;
       const fields = Object.entries(shape).map(
         ([key, value]) =>
@@ -58,18 +76,21 @@ export function zodTypeToString(schema: z.ZodTypeAny): string {
       );
       return `{ ${fields.join(", ")} }`;
     }
-    case "ZodOptional":
-    case "ZodNullable":
-    case "ZodDefault":
-    case "ZodEffects":
+    case "optional":
+    case "nullable":
+    case "default":
       return zodTypeToString(
         (def.innerType as z.ZodTypeAny) ?? (def.schema as z.ZodTypeAny),
       );
-    case "ZodUnion":
-      return (def.options as z.ZodTypeAny[])
-        .map((option) => zodTypeToString(option))
-        .join(" | ");
-    case "ZodRecord":
+    case "pipe":
+      return zodTypeToString((def.in ?? def.out) as z.ZodTypeAny);
+    case "effects":
+      return zodTypeToString(def.schema as z.ZodTypeAny);
+    case "union": {
+      const options = (def.options as z.ZodTypeAny[] | undefined) ?? [];
+      return options.map((option) => zodTypeToString(option)).join(" | ");
+    }
+    case "record":
       return "Record<string, unknown>";
     default:
       return "unknown";
