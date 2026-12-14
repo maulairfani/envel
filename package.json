@@ -23,5 +23,11 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "@better-auth/utils": "0.5.2",
+      "better-call": "1.4.6"
+    }
   }
 }
