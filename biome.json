@@ -11,6 +11,7 @@
       "!**/dist",
       "!**/node_modules",
       "!**/packages/db/drizzle",
+      "!**/CHANGELOG.md",
       "!apps/api/src/mcp/route.ts"
     ]
   },
