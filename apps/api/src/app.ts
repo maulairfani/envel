@@ -7,6 +7,7 @@ import { mountMcpRoutes } from "./mcp/route.js";
 import type { AppEnv } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/error.js";
 import { createV1Router } from "./routes/v1/index.js";
+import { APP_VERSION } from "./version.js";
 
 export function createApp(db: Db, auth: Auth, env: Env) {
   const app = new Hono<AppEnv>();
@@ -26,7 +27,7 @@ export function createApp(db: Db, auth: Auth, env: Env) {
     }),
   );
 
-  app.get("/health", (c) => c.json({ status: "ok" }));
+  app.get("/health", (c) => c.json({ status: "ok", version: APP_VERSION }));
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 

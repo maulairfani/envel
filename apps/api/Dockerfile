@@ -40,6 +40,8 @@ RUN rm -rf /usr/local/lib/node_modules/npm \
     /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production
+ARG APP_VERSION=0.0.0-dev
+ENV APP_VERSION=$APP_VERSION
 
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=prod-deps /app/packages/contracts/node_modules ./packages/contracts/node_modules
