@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/maulairfani/envel/compare/v0.3.2...v0.3.3) (2026-12-14)
+
+
+### Chores
+
+* **ci:** pin better-auth updates until 1.7 migration ([#64](https://github.com/maulairfani/envel/issues/64)) ([064bca4](https://github.com/maulairfani/envel/commit/064bca4de6b2adc3ea149037f313918c472ed4db))
+
 ## [0.3.2](https://github.com/maulairfani/envel/compare/v0.3.1...v0.3.2) (2026-12-14)
 
 
