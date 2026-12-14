@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/maulairfani/envel/compare/v0.4.0...v0.4.1) (2026-12-14)
+
+
+### Chores
+
+* **deps:** bump the npm-minor-patch group across 1 directory with 9 updates ([#70](https://github.com/maulairfani/envel/issues/70)) ([e11304f](https://github.com/maulairfani/envel/commit/e11304f62fd744ca1fab85f363eb627459ca2200))
+
 ## [0.4.0](https://github.com/maulairfani/envel/compare/v0.3.3...v0.4.0) (2026-12-14)
 
 
