@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/maulairfani/envel/compare/v0.5.0...v0.5.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **codemode:** allow sandbox network access to the database host ([#73](https://github.com/maulairfani/envel/issues/73)) ([ed07a3c](https://github.com/maulairfani/envel/commit/ed07a3cac49c8acaf342548a511a5fe8b125492e))
+
 ## [0.5.0](https://github.com/maulairfani/envel/compare/v0.4.1...v0.5.0) (2026-12-14)
 
 
