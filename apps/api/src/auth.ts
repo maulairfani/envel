@@ -1,11 +1,17 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { mcp } from "better-auth/plugins";
+import { jwt } from "better-auth/plugins";
+import { mcp } from "@better-auth/mcp";
 import {
   authAccounts,
+  authJwks,
   authOauthAccessTokens,
-  authOauthApplications,
+  authOauthClientAssertions,
+  authOauthClients,
+  authOauthClientResources,
   authOauthConsents,
+  authOauthRefreshTokens,
+  authOauthResources,
   authSessions,
   authUsers,
   authVerifications,
@@ -26,10 +32,15 @@ export function createAuth(db: Db, env: Env) {
         auth_users: authUsers,
         auth_sessions: authSessions,
         auth_accounts: authAccounts,
-        auth_verifications: authVerifications,
-        oauthApplication: authOauthApplications,
-        oauthAccessToken: authOauthAccessTokens,
-        oauthConsent: authOauthConsents,
+        verification: authVerifications,
+        auth_jwks: authJwks,
+        auth_oauth_clients: authOauthClients,
+        auth_oauth_resources: authOauthResources,
+        auth_oauth_client_resources: authOauthClientResources,
+        auth_oauth_refresh_tokens: authOauthRefreshTokens,
+        auth_oauth_access_tokens: authOauthAccessTokens,
+        auth_oauth_consents: authOauthConsents,
+        auth_oauth_client_assertions: authOauthClientAssertions,
       },
     }),
     secret: env.BETTER_AUTH_SECRET,
@@ -52,17 +63,28 @@ export function createAuth(db: Db, env: Env) {
     account: {
       modelName: "auth_accounts",
     },
-    verification: {
-      modelName: "auth_verifications",
-    },
     advanced: {
       database: {
         generateId: () => crypto.randomUUID(),
       },
     },
     plugins: [
+      jwt({ schema: { jwks: { modelName: "auth_jwks" } } }),
       mcp({
         loginPage: "/login",
+        consentPage: "/consent",
+        resource: new URL("/mcp", env.BETTER_AUTH_URL).toString(),
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        schema: {
+          oauthClient: { modelName: "auth_oauth_clients" },
+          oauthResource: { modelName: "auth_oauth_resources" },
+          oauthClientResource: { modelName: "auth_oauth_client_resources" },
+          oauthRefreshToken: { modelName: "auth_oauth_refresh_tokens" },
+          oauthAccessToken: { modelName: "auth_oauth_access_tokens" },
+          oauthConsent: { modelName: "auth_oauth_consents" },
+          oauthClientAssertion: { modelName: "auth_oauth_client_assertions" },
+        },
       }),
     ],
   });

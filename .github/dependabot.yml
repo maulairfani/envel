@@ -4,13 +4,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    ignore:
-      # better-auth 1.7 moves the MCP/OAuth plugins out of core and needs a
-      # schema + data migration; remove once that migration lands.
-      - dependency-name: "better-auth"
-        update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-major"
     groups:
       npm-minor-patch:
         patterns:
