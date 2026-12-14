@@ -11,6 +11,7 @@ export const dateStringSchema = z
 
 export const positiveMoneySchema = z.number().int().positive().safe();
 export const nonNegativeMoneySchema = z.number().int().nonnegative().safe();
+export const signedMoneySchema = z.number().int().safe();
 
 export function normalizePeriod(input: string): string {
   const trimmed = input.trim();
@@ -55,9 +56,19 @@ export const updateAccountSchema = z.object({
   type: accountTypeSchema.optional(),
 });
 
+export const adjustAccountBalanceSchema = z.object({
+  targetBalance: signedMoneySchema,
+  occurredDate: dateStringSchema.optional(),
+  payee: z.string().trim().max(200).nullable().optional(),
+  memo: z.string().trim().max(500).nullable().optional(),
+});
+
 export type AccountType = z.infer<typeof accountTypeSchema>;
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
+export type AdjustAccountBalanceInput = z.infer<
+  typeof adjustAccountBalanceSchema
+>;
 
 // ============================================================================
 // Categories
@@ -185,7 +196,18 @@ export type UpdateEnvelopeInput = z.infer<typeof updateEnvelopeSchema>;
 // ============================================================================
 // Transactions
 // ============================================================================
-export const transactionTypeSchema = z.enum(["expense", "income", "transfer"]);
+export const transactionTypeSchema = z.enum([
+  "expense",
+  "income",
+  "transfer",
+  "adjustment",
+]);
+export const adjustmentDirectionSchema = z.enum(["inflow", "outflow"]);
+export const scheduledPaymentTypeSchema = z.enum([
+  "expense",
+  "income",
+  "transfer",
+]);
 
 export const recordExpenseSchema = z.object({
   accountId: uuidSchema,
@@ -243,6 +265,8 @@ export const listTransactionsFilterSchema = z.object({
 });
 
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
+export type AdjustmentDirection = z.infer<typeof adjustmentDirectionSchema>;
+export type ScheduledPaymentType = z.infer<typeof scheduledPaymentTypeSchema>;
 export type RecordExpenseInput = z.infer<typeof recordExpenseSchema>;
 export type RecordIncomeInput = z.infer<typeof recordIncomeSchema>;
 export type RecordTransferInput = z.infer<typeof recordTransferSchema>;
@@ -401,7 +425,7 @@ function validateScheduledPaymentTypeRules(
 export const scheduledPaymentInputShape = {
   name: z.string().trim().min(1).max(100),
   payee: z.string().trim().max(200).nullable().optional(),
-  type: transactionTypeSchema,
+  type: scheduledPaymentTypeSchema,
   amount: positiveMoneySchema,
   accountId: uuidSchema,
   categoryId: uuidSchema.nullable().optional(),
@@ -429,7 +453,7 @@ export const createScheduledPaymentSchema = z
 export const updateScheduledPaymentSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   payee: z.string().trim().max(200).nullable().optional(),
-  type: transactionTypeSchema.optional(),
+  type: scheduledPaymentTypeSchema.optional(),
   amount: positiveMoneySchema.optional(),
   accountId: uuidSchema.optional(),
   categoryId: uuidSchema.nullable().optional(),

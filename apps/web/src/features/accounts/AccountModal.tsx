@@ -5,6 +5,7 @@ import type {
   AccountBalanceDto,
   AccountDto,
   AccountType,
+  AdjustAccountBalanceResultDto,
 } from "@envel/contracts";
 import {
   Dialog,
@@ -17,7 +18,7 @@ import { Button } from "../../components/ui/Button";
 import { Input, CurrencyInput, Label } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { apiFetch, ApiError } from "../../lib/api";
-import { parseAmountInput } from "../../lib/format";
+import { formatIDR, parseAmountInput } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 
 export interface AccountModalProps {
@@ -25,6 +26,16 @@ export interface AccountModalProps {
   onOpenChange: (open: boolean) => void;
   account?: AccountDto | AccountBalanceDto | null;
   period?: string;
+}
+
+function parseSignedAmountInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("-")) {
+    const abs = parseAmountInput(trimmed.slice(1));
+    return abs === null ? null : -abs;
+  }
+  return parseAmountInput(trimmed);
 }
 
 function getDefaultOpeningDate(period?: string): string {
@@ -51,7 +62,18 @@ export function AccountModal({
     getDefaultOpeningDate(period),
   );
   const [confirmArchive, setConfirmArchive] = React.useState(false);
+  const [showAdjust, setShowAdjust] = React.useState(false);
+  const [targetBalanceRaw, setTargetBalanceRaw] = React.useState("");
+  const [adjustMemo, setAdjustMemo] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
+
+  const currentBalance =
+    account && "balance" in account ? account.balance : null;
+  const parsedTargetBalance = parseSignedAmountInput(targetBalanceRaw);
+  const previewDelta =
+    currentBalance !== null && parsedTargetBalance !== null
+      ? parsedTargetBalance - currentBalance
+      : null;
 
   React.useEffect(() => {
     if (open) {
@@ -60,6 +82,11 @@ export function AccountModal({
       setOpeningBalanceRaw("");
       setOpeningBalanceDate(getDefaultOpeningDate(period));
       setConfirmArchive(false);
+      setShowAdjust(false);
+      setTargetBalanceRaw(
+        account && "balance" in account ? String(account.balance) : "",
+      );
+      setAdjustMemo("");
       setError(null);
     }
   }, [open, account, period]);
@@ -177,10 +204,52 @@ export function AccountModal({
     },
   });
 
+  const adjustMutation = useMutation({
+    mutationFn: async () => {
+      if (!account) return null;
+      const parsed = parseSignedAmountInput(targetBalanceRaw);
+      if (parsed === null) {
+        throw new Error("Target balance must be a valid integer amount");
+      }
+      return apiFetch<AdjustAccountBalanceResultDto>(
+        `/accounts/${account.id}/adjust-balance`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            targetBalance: parsed,
+            ...(adjustMemo.trim() ? { memo: adjustMemo.trim() } : {}),
+          }),
+        },
+      );
+    },
+    onSuccess: async (res) => {
+      if (!res) return;
+      if (!res.adjusted) {
+        toast.info("Balance already matches target");
+        setShowAdjust(false);
+        return;
+      }
+      await invalidateAll(true);
+      toast.success(
+        `Balance adjusted (${formatIDR(res.delta, { signed: true })} via Ready to Assign)`,
+      );
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      const msg =
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : "Failed to adjust balance";
+      setError(msg);
+      toast.error(msg);
+    },
+  });
+
   const isPending =
     createMutation.isPending ||
     updateMutation.isPending ||
-    archiveMutation.isPending;
+    archiveMutation.isPending ||
+    adjustMutation.isPending;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,6 +343,87 @@ export function AccountModal({
                 A non-zero opening balance records an initial income entry into
                 Ready to Assign.
               </p>
+            )}
+
+            {isEditing && account && !account.isArchived && (
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-medium text-[var(--text-primary)]">
+                      Reconcile balance
+                    </div>
+                    {currentBalance !== null && (
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        Current: {formatIDR(currentBalance)}
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setShowAdjust((v) => !v);
+                      setError(null);
+                    }}
+                    disabled={isPending}
+                  >
+                    {showAdjust ? "Hide" : "Adjust balance"}
+                  </Button>
+                </div>
+
+                {showAdjust && (
+                  <div className="rounded-md border border-[var(--border)] bg-[var(--bg-well)] p-3 space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="account-target-balance">
+                        Actual balance (IDR)
+                      </Label>
+                      <CurrencyInput
+                        id="account-target-balance"
+                        value={targetBalanceRaw}
+                        onChange={(e) => setTargetBalanceRaw(e.target.value)}
+                        placeholder="0"
+                        disabled={isPending}
+                      />
+                      {previewDelta !== null && (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {previewDelta === 0
+                            ? "Already matches current balance."
+                            : `Will record ${formatIDR(previewDelta, { signed: true })} directly ${previewDelta > 0 ? "to" : "from"} Ready to Assign.`}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="account-adjust-memo">
+                        Memo (optional)
+                      </Label>
+                      <Input
+                        id="account-adjust-memo"
+                        value={adjustMemo}
+                        onChange={(e) => setAdjustMemo(e.target.value)}
+                        placeholder="e.g. Reconciled with bank app"
+                        disabled={isPending}
+                      />
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setError(null);
+                        adjustMutation.mutate();
+                      }}
+                      disabled={isPending || parsedTargetBalance === null}
+                    >
+                      {adjustMutation.isPending
+                        ? "Adjusting..."
+                        : "Apply adjustment"}
+                    </Button>
+                  </div>
+                )}
+              </div>
             )}
           </DialogBody>
 

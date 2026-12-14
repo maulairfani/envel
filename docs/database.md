@@ -104,7 +104,8 @@ erDiagram
         uuid id PK
         uuid user_id FK
         uuid account_id FK
-        text type "expense|income|transfer"
+        text type "expense|income|transfer|adjustment"
+        text adjustment_direction "inflow|outflow if adjustment"
         bigint amount "> 0"
         date occurred_date
         uuid category_id FK "NOT NULL if expense"
@@ -279,8 +280,9 @@ CREATE TABLE transactions (
     id                  UUID PRIMARY KEY DEFAULT uuidv7(),
     user_id             UUID NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
     account_id          UUID NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
-    type                TEXT NOT NULL CHECK (type IN ('expense', 'income', 'transfer')),
-    amount              BIGINT NOT NULL CHECK (amount > 0),
+    type                 TEXT NOT NULL CHECK (type IN ('expense', 'income', 'transfer', 'adjustment')),
+    adjustment_direction TEXT,
+    amount               BIGINT NOT NULL CHECK (amount > 0),
     occurred_date       DATE NOT NULL,
     category_id         UUID REFERENCES categories(id) ON DELETE RESTRICT,
     envelope_id         UUID REFERENCES envelopes(id) ON DELETE RESTRICT,
@@ -312,6 +314,18 @@ CREATE TABLE transactions (
             envelope_id IS NULL AND
             transfer_account_id IS NOT NULL AND
             transfer_account_id <> account_id
+        )
+    ),
+    -- Adjustment: RTA-direct reconciliation (inflow/outflow, no Category/Envelope/Transfer)
+    CONSTRAINT chk_tx_adjustment_direction CHECK (
+        (type = 'adjustment' AND adjustment_direction IS NOT NULL AND adjustment_direction IN ('inflow', 'outflow'))
+        OR (type <> 'adjustment' AND adjustment_direction IS NULL)
+    ),
+    CONSTRAINT chk_tx_adjustment CHECK (
+        type <> 'adjustment' OR (
+            category_id IS NULL AND
+            envelope_id IS NULL AND
+            transfer_account_id IS NULL
         )
     )
 );

@@ -174,7 +174,12 @@ export const transactions = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "restrict" }),
-    type: text("type", { enum: ["expense", "income", "transfer"] }).notNull(),
+    type: text("type", {
+      enum: ["expense", "income", "transfer", "adjustment"],
+    }).notNull(),
+    adjustmentDirection: text("adjustment_direction", {
+      enum: ["inflow", "outflow"],
+    }),
     amount: bigint("amount", { mode: "number" }).notNull(),
     occurredDate: date("occurred_date").notNull(),
     categoryId: uuid("category_id").references(() => categories.id, {
@@ -199,9 +204,13 @@ export const transactions = pgTable(
   (table) => [
     check(
       "chk_tx_type",
-      sql`${table.type} IN ('expense', 'income', 'transfer')`,
+      sql`${table.type} IN ('expense', 'income', 'transfer', 'adjustment')`,
     ),
     check("chk_tx_amount_positive", sql`${table.amount} > 0`),
+    check(
+      "chk_tx_adjustment_direction",
+      sql`(${table.type} = 'adjustment' AND ${table.adjustmentDirection} IS NOT NULL AND ${table.adjustmentDirection} IN ('inflow', 'outflow')) OR (${table.type} <> 'adjustment' AND ${table.adjustmentDirection} IS NULL)`,
+    ),
     check(
       "chk_tx_expense",
       sql`${table.type} <> 'expense' OR (${table.categoryId} IS NOT NULL AND ${table.envelopeId} IS NOT NULL AND ${table.transferAccountId} IS NULL)`,
@@ -213,6 +222,10 @@ export const transactions = pgTable(
     check(
       "chk_tx_transfer",
       sql`${table.type} <> 'transfer' OR (${table.categoryId} IS NULL AND ${table.envelopeId} IS NULL AND ${table.transferAccountId} IS NOT NULL AND ${table.transferAccountId} <> ${table.accountId})`,
+    ),
+    check(
+      "chk_tx_adjustment",
+      sql`${table.type} <> 'adjustment' OR (${table.categoryId} IS NULL AND ${table.envelopeId} IS NULL AND ${table.transferAccountId} IS NULL)`,
     ),
     index("idx_tx_user_date").on(
       table.userId,

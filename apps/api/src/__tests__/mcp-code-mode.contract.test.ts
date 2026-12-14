@@ -110,7 +110,7 @@ describe("Layer 3: MCP code mode", () => {
     expect(bothNames).toContain("manage_account");
     expect(bothNames).toContain("search");
     expect(bothNames).toContain("execute");
-    expect(bothNames).toHaveLength(33);
+    expect(bothNames).toHaveLength(34);
 
     const codeOnly = await withMcp(userId, { mode: "code" }, (client) =>
       client.listTools(),
@@ -124,7 +124,7 @@ describe("Layer 3: MCP code mode", () => {
       client.listTools(),
     );
     const toolsNames = toolsOnly.tools.map((tool) => tool.name);
-    expect(toolsNames).toHaveLength(31);
+    expect(toolsNames).toHaveLength(32);
     expect(toolsNames).not.toContain("search");
     expect(toolsNames).not.toContain("execute");
 
@@ -169,7 +169,7 @@ describe("Layer 3: MCP code mode", () => {
       client.callTool({ name: "search", arguments: {} }),
     );
     const fullParsed = toolJson<{ entries: Array<{ path: string }> }>(full);
-    expect(fullParsed.entries).toHaveLength(54);
+    expect(fullParsed.entries).toHaveLength(55);
   });
 
   it("executes a multi-step script, commits atomically and reports ZBB", async () => {

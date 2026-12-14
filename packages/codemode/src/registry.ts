@@ -1,4 +1,6 @@
 import {
+  adjustAccountBalance,
+  adjustAccountBalanceSchema,
   archiveAccount,
   archiveCategory,
   archiveEnvelope,
@@ -203,6 +205,30 @@ export const registry: RegistryEntry[] = [
       }),
     mutates: true,
     example: 'await envel.accounts.update({ id: accountId, name: "Main" });',
+  }),
+  entry({
+    path: "accounts.adjustBalance",
+    namespace: "accounts",
+    description:
+      "Reconcile an active account to a target actual balance by recording an RTA-direct adjustment transaction (inflow/outflow, no category/envelope, excluded from analytics). Returns adjusted=false when already at targetBalance.",
+    signature:
+      "accounts.adjustBalance({ id, targetBalance, occurredDate?, payee?, memo? }) => AdjustAccountBalanceResult",
+    inputSchema: z.object({
+      id: uuidSchema,
+      ...adjustAccountBalanceSchema.shape,
+    }),
+    handler: async ({ tx, userId }, input) =>
+      adjustAccountBalance(tx, userId, input.id, {
+        targetBalance: input.targetBalance,
+        ...(input.occurredDate !== undefined
+          ? { occurredDate: input.occurredDate }
+          : {}),
+        ...(input.payee !== undefined ? { payee: input.payee } : {}),
+        ...(input.memo !== undefined ? { memo: input.memo } : {}),
+      }),
+    mutates: true,
+    example:
+      'const res = await envel.accounts.adjustBalance({ id: accountId, targetBalance: 950_000, memo: "Reconciled with BCA app" });',
   }),
   entry({
     path: "accounts.archive",
@@ -884,6 +910,7 @@ export const PUBLIC_OPERATIONS = [
   "accounts.get",
   "accounts.create",
   "accounts.update",
+  "accounts.adjustBalance",
   "accounts.archive",
   "accounts.delete",
   "categories.list",
@@ -937,6 +964,7 @@ export const PUBLIC_OPERATIONS = [
 export const MUTATING_OPERATIONS: ReadonlySet<string> = new Set([
   "accounts.create",
   "accounts.update",
+  "accounts.adjustBalance",
   "accounts.archive",
   "accounts.delete",
   "categories.create",

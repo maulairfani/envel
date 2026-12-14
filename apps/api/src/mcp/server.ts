@@ -2,6 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z, ZodError } from "zod";
 import {
   DomainError,
+  adjustAccountBalance,
+  adjustAccountBalanceSchema,
   archiveAccount,
   archiveCategory,
   archiveEnvelope,
@@ -397,6 +399,25 @@ function registerFlatTools(server: McpServer, db: Db, userId: string): void {
             return deleteAccount(tx, uuidSchema.parse(id));
         }
       }),
+  );
+
+  // 13b. adjust_account_balance
+  server.tool(
+    "adjust_account_balance",
+    "Reconcile an active account to a target actual balance by recording an RTA-direct adjustment transaction (no category or envelope; excluded from spending/income analytics). No-op when targetBalance equals the current balance.",
+    {
+      accountId: uuidSchema,
+      ...adjustAccountBalanceSchema.shape,
+    },
+    async ({ accountId, ...rest }) =>
+      runTool(db, userId, (tx) =>
+        adjustAccountBalance(
+          tx,
+          userId,
+          accountId,
+          adjustAccountBalanceSchema.parse(rest),
+        ),
+      ),
   );
 
   // 14. manage_category

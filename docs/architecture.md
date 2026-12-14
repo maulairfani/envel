@@ -22,8 +22,8 @@ Every expense transaction answers three completely independent questions:
    - Both roll up cleanly under `Transport` analytics while keeping `Daily Needs` untouched by vacation costs.
 4. **Income flows into Ready to Assign (RTA)** first, then gets allocated to envelopes according to user priority.
 5. **Transfers move physical money between accounts only** — they do not affect RTA, envelopes, or category analytics.
-6. **Three transaction types only:** `expense`, `income`, `transfer`. No `refund` type (refunds are recorded as `income` or by editing the original expense).
-7. **Scheduled payments are a plan layer:** `scheduled_payments` describe expected bills/subscriptions/transfers/income reminders. They never alter account balances, RTA, or envelope `available`; posting an occurrence explicitly creates a normal `expense`/`income`/`transfer` through the existing transaction services, so there is never a fourth transaction type.
+6. **Four transaction types (`expense`, `income`, `transfer`, `adjustment`):** No `refund` type (refunds are recorded as `income` or by editing the original expense). `adjustment` (with `adjustment_direction: 'inflow' | 'outflow'`) is strictly for RTA-direct account balance reconciliation ([ADR 0007](adr/0007-rta-direct-balance-adjustments.md)) — it has no `Category` or `Envelope`, never distorts spending/income analytics, and preserves the ZBB invariant.
+7. **Scheduled payments are a plan layer:** `scheduled_payments` describe expected bills/subscriptions/transfers/income reminders (`expense`/`income`/`transfer` only). They never alter account balances, RTA, or envelope `available`; posting an occurrence explicitly creates a normal `expense`/`income`/`transfer` through the existing transaction services.
 8. **Goals are outside the budget:** `goals` are pre-envelope wishlist/intent records. They hold no money, never enter RTA/envelope totals, and are excluded from the ZBB invariant. Converting a goal one-way creates one real envelope; from then on that envelope is the source of truth for money and target progress.
 
 ---
@@ -41,7 +41,7 @@ $$\sum \text{Account Balances} \equiv \text{Ready to Assign (RTA)} + \sum \text{
 ### Derived Formulas
 
 1. **Account Balance** (per account):
-   $$\text{Balance} = (\text{Income} + \text{Transfer In}) - (\text{Expense} + \text{Transfer Out})$$
+   $$\text{Balance} = (\text{Income} + \text{Transfer In} + \text{Adjustment Inflow}) - (\text{Expense} + \text{Transfer Out} + \text{Adjustment Outflow})$$
 2. **Envelope Available Balance** (cumulative, with pure rollover):
    $$\text{Available} = (\text{Allocations In} - \text{Allocations Out}) - \text{Total Expense}$$
    For a given monthly view (`period = YYYY-MM-01`):
@@ -50,7 +50,7 @@ $$\sum \text{Account Balances} \equiv \text{Ready to Assign (RTA)} + \sum \text{
    - `spent` = expenses in `period`
    - `available` = `rollover + assigned - spent`
 3. **Ready to Assign (RTA)**:
-   $$\text{RTA} = \text{Total Income} - (\text{Assigned from RTA} - \text{Withdrawn to RTA})$$
+   $$\text{RTA} = (\text{Total Income} + \text{Adjustment Inflow} - \text{Adjustment Outflow}) - (\text{Assigned from RTA} - \text{Withdrawn to RTA})$$
    _(Reallocating between two envelopes does not change RTA.)_
 4. **Category Spending Analytics** (for any date range):
    $$\text{Category Total} = \sum \text{Expense amounts in that Category}$$
@@ -147,7 +147,7 @@ Instead of per-user database schemas, Envel v2 uses a **single schema with `user
 
 | Module                        | Responsibilities                                                                                                                          | Key Domain Rules                                                                                                                                                                                                                                                                                                                                                                                                   |
 | :---------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`AccountService`**          | CRUD & archive accounts (`cash`, `bank`, `ewallet`), fetch account balances                                                               | Unique name per user; prevent hard-delete if referenced by transactions (use `is_archived = true`); optional opening balance creates an `income` transaction                                                                                                                                                                                                                                                       |
+| **`AccountService`**          | CRUD & archive accounts (`cash`, `bank`, `ewallet`), adjust/reconcile balance, fetch account balances                                     | Unique name per user; prevent hard-delete if referenced by transactions (use `is_archived = true`); optional opening balance creates an `income` transaction; `adjustAccountBalance` locks the account row (`FOR UPDATE`), computes `delta = targetBalance - currentBalance`, no-ops when 0, and inserts an RTA-direct `adjustment` (`inflow`/`outflow`) transaction                                               |
 | **`CategoryService`**         | CRUD & archive categories (`expense` \| `income`), optional 1-level `parent_id`                                                           | Unique `(kind, name)` per user; prevent nesting deeper than 1 level; prevent hard-delete if referenced                                                                                                                                                                                                                                                                                                             |
 | **`EnvelopeService`**         | CRUD & archive `envelope_groups` and `envelopes` (including targets)                                                                      | Unique name per user; prevent archiving an envelope with non-zero available balance unless user explicitly reallocates first (or flag clearly); prevent hard-delete if referenced                                                                                                                                                                                                                                  |
 | **`TransactionService`**      | Create, update, delete, list/filter `expense`, `income`, `transfer`                                                                       | Enforce 3-axis rules (`expense` requires both `category_id` & `envelope_id`, `income` has `envelope_id = null`, `transfer` has `transfer_account_id != account_id` and no category/envelope); validate category `kind` matches transaction type (`expense` vs `income`); reject referencing archived entities on new transactions                                                                                  |
@@ -166,7 +166,7 @@ Instead of per-user database schemas, Envel v2 uses a **single schema with `user
 Designed for the upcoming Web Dashboard and programmatic access. All endpoints require authentication and return JSON.
 
 - `GET /api/v1/workspace?period=YYYY-MM` — full snapshot (accounts + balances, RTA, envelopes with rollover/assigned/spent/available, invariant status)
-- `GET/POST/PATCH/DELETE /api/v1/accounts`
+- `GET/POST/PATCH/DELETE /api/v1/accounts` + `POST /api/v1/accounts/:id/adjust-balance`
 - `GET/POST/PATCH/DELETE /api/v1/categories`
 - `GET/POST/PATCH/DELETE /api/v1/envelope-groups`
 - `GET/POST/PATCH/DELETE /api/v1/envelopes`
@@ -189,8 +189,8 @@ Streamable HTTP MCP endpoint authenticated via Better Auth OAuth 2.1 access toke
 
 | Mode             | Registered tools                     |
 | ---------------- | ------------------------------------ |
-| `both` (default) | 31 flat tools + `search` + `execute` |
-| `tools`          | 31 flat tools only                   |
+| `both` (default) | 32 flat tools + `search` + `execute` |
+| `tools`          | 32 flat tools only                   |
 | `code`           | `search` + `execute` only            |
 
 Flat tools directly invoke `packages/core` services:
@@ -203,7 +203,7 @@ Flat tools directly invoke `packages/core` services:
   - Underfunded expenses are allowed and return `warning: "envelope_underfunded"` with the resulting envelope `available`.
 - **Goals (Outside the Budget):** `list_goals`, `create_goal`, `update_goal`, `archive_goal`, `convert_goal_to_envelope`, `get_goal_progress`
   - Goals hold no money and never change workspace totals. `convert_goal_to_envelope` is one-way and idempotent; a replay returns the same envelope. `get_goal_progress` reports `available`/`progressRatio` as `null` for plain goals and derives them from the converted envelope's cumulative balance otherwise.
-- **Master Data:** `manage_account`, `manage_category`, `manage_envelope_group`, `manage_envelope`
+- **Master Data:** `manage_account`, `adjust_account_balance`, `manage_category`, `manage_envelope_group`, `manage_envelope`
 
 #### Code mode (`packages/codemode`)
 
@@ -212,7 +212,7 @@ Flat tools directly invoke `packages/core` services:
 - **Output.** `{ ok, result, ops, logs, warnings, zbb, dryRun }`. The op log is capped at 200 entries (args/result previews truncated); console output at 200 lines / 8 KB; `result` at 256 KB. After mutating work, `getZbbInvariantAudit` runs in the same transaction and returns `zbb: { balanced, discrepancy }`; a discrepancy adds a warning rather than an implicit rollback.
 - **Dry run.** `dryRun: true` performs the writes, computes the result and ZBB, then rolls back through a transaction sentinel and returns the result with `dryRun: true`.
 - **Sandbox.** `node:vm` realm with no `process`, `require`, `fetch`, `Buffer`, timers, filesystem, or dynamic-import callback; code generation from strings is disabled and the realm uses a null-prototype global. The child is spawned with the app-role `DATABASE_URL` only and Node `--permission` (read-only runner/deps, no fs write, no child/worker/addon), a 128 MB heap cap, and a 5 s default wall-clock timeout (10 s max). Killing the child drops the connection and PostgreSQL rolls back. `node:vm` is not a hardened security boundary; see [ADR 0006](adr/0006-mcp-code-mode.md) for the explicit limits (notably: the permission model does not gate network).
-- **Registry paths.** `workspace.*`, `accounts.*`, `categories.*`, `envelopeGroups.*`, `envelopes.*`, `budget.*`, `transactions.*`, `analytics.*`, `settings.*`, `scheduled.*`, `goals.*` (54 paths). `PUBLIC_OPERATIONS` is the explicit parity list asserted by tests.
+- **Registry paths.** `workspace.*`, `accounts.*`, `categories.*`, `envelopeGroups.*`, `envelopes.*`, `budget.*`, `transactions.*`, `analytics.*`, `settings.*`, `scheduled.*`, `goals.*` (55 paths). `PUBLIC_OPERATIONS` is the explicit parity list asserted by tests.
 
 ### 7.3 Auth Endpoints (`/api/auth/*` & `/.well-known/*`)
 
