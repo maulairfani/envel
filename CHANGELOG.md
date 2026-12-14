@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.1](https://github.com/maulairfani/envel/compare/v0.3.0...v0.3.1) (2026-12-14)
+
+
+### Chores
+
+* **deps:** bump minor and patch dependencies ([#52](https://github.com/maulairfani/envel/issues/52)) ([a41bc7b](https://github.com/maulairfani/envel/commit/a41bc7b227b8c48c30dbdf24153db2daddaf6690))
+* **deps:** bump node from 22-alpine to 26-alpine in /apps/api in the docker-dependencies group across 1 directory ([#41](https://github.com/maulairfani/envel/issues/41)) ([0179cb4](https://github.com/maulairfani/envel/commit/0179cb4d83760a646953b9e09f8186889205455e))
+* **deps:** bump the github-actions group across 1 directory with 8 updates ([#48](https://github.com/maulairfani/envel/issues/48)) ([136e527](https://github.com/maulairfani/envel/commit/136e52760563914c4eedeef7da323917dd30fee0))
+* **deps:** upgrade Node types, Drizzle, postgres, and Hono node-server ([#58](https://github.com/maulairfani/envel/issues/58)) ([ac1d8c1](https://github.com/maulairfani/envel/commit/ac1d8c14444dafb36cd3bf3d3860ba0772205688))
+* **deps:** upgrade Vite 8, plugin-react 6, and lucide-react 1 ([#59](https://github.com/maulairfani/envel/issues/59)) ([4da6d29](https://github.com/maulairfani/envel/commit/4da6d29051d8094395a777a79c742dcbe3f950ea))
+* **deps:** upgrade zod to 4 ([#61](https://github.com/maulairfani/envel/issues/61)) ([5cb35e7](https://github.com/maulairfani/envel/commit/5cb35e733f671517de60cbb5cccebdf7a8b7c3fa))
+
 ## [0.3.0](https://github.com/maulairfani/envel/compare/v0.2.0...v0.3.0) (2026-12-14)
 
 
