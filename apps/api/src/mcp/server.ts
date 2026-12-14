@@ -378,7 +378,7 @@ function registerFlatTools(server: McpServer, db: Db, userId: string): void {
       id: uuidSchema.optional(),
       includeArchived: z.boolean().optional(),
       archived: z.boolean().optional(),
-      data: z.record(z.unknown()).optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ action, id, includeArchived, archived, data }) =>
       runTool(db, userId, async (tx) => {
@@ -430,7 +430,7 @@ function registerFlatTools(server: McpServer, db: Db, userId: string): void {
       kind: categoryKindSchema.optional(),
       includeArchived: z.boolean().optional(),
       archived: z.boolean().optional(),
-      data: z.record(z.unknown()).optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ action, id, kind, includeArchived, archived, data }) =>
       runTool(db, userId, async (tx) => {
@@ -462,7 +462,7 @@ function registerFlatTools(server: McpServer, db: Db, userId: string): void {
       id: uuidSchema.optional(),
       includeArchived: z.boolean().optional(),
       archived: z.boolean().optional(),
-      data: z.record(z.unknown()).optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ action, id, includeArchived, archived, data }) =>
       runTool(db, userId, async (tx) => {
@@ -503,7 +503,7 @@ function registerFlatTools(server: McpServer, db: Db, userId: string): void {
       includeArchived: z.boolean().optional(),
       archived: z.boolean().optional(),
       force: z.boolean().optional(),
-      data: z.record(z.unknown()).optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ action, id, includeArchived, archived, force, data }) =>
       runTool(db, userId, async (tx) => {
