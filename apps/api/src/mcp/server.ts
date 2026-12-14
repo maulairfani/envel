@@ -93,6 +93,7 @@ import {
   toExecutionError,
   type ExecuteCodeResult,
 } from "@envel/codemode";
+import { APP_VERSION } from "../version.js";
 
 export type McpMode = "code" | "tools" | "both";
 
@@ -171,7 +172,7 @@ export function createEnvelMcpServer(
   const mode = options.mode ?? "both";
   const server = new McpServer({
     name: "envel",
-    version: "0.1.0",
+    version: APP_VERSION,
   });
 
   if (mode !== "code") {

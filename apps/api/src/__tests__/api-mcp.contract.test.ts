@@ -41,7 +41,10 @@ describe("Layer 3: REST API & Better Auth Contract", () => {
   it("GET /health returns 200 and unauthenticated /api/v1/* returns 401", async () => {
     const healthRes = await app.request("/health");
     expect(healthRes.status).toBe(200);
-    expect(await healthRes.json()).toEqual({ status: "ok" });
+    expect(await healthRes.json()).toEqual({
+      status: "ok",
+      version: expect.any(String),
+    });
 
     const unauthRes = await app.request("/api/v1/accounts");
     expect(unauthRes.status).toBe(401);
