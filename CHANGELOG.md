@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/maulairfani/envel/compare/v0.3.3...v0.4.0) (2026-12-14)
+
+
+### Features
+
+* **auth:** migrate to better-auth 1.7 with MCP OAuth provider ([#68](https://github.com/maulairfani/envel/issues/68)) ([b1f958f](https://github.com/maulairfani/envel/commit/b1f958f1e2be693861bf91af34c62e88482d2bf6))
+
 ## [0.3.3](https://github.com/maulairfani/envel/compare/v0.3.2...v0.3.3) (2026-12-14)
 
 
